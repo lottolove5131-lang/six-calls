@@ -2,9 +2,9 @@ package sixcalls
 
 import kotlin.test.*
 
-class MatchTest {
-    private val matches = (1..300).map { generateMatch(it) }
+private val matches by lazy { (1..300).map { generateMatch(it) } }
 
+class MatchTest {
     @Test fun sameSeedSameMatch() {
         for (match in matches.take(50)) assertEquals(match, generateMatch(match.seed))
     }
@@ -69,18 +69,52 @@ class MatchTest {
             while (!session.state.finished) session.submit(session.solver.best(session.state), 0)
             val report = session.report()
             assertEquals(match.perfect, report.points)
-            assertNull(report.turningPoint)
             assertTrue(report.rating in 900..1000)
         }
     }
 
     @Test fun missingEveryClockStillEndsWithAReport() {
         val session = Session(matches.first())
-        while (!session.state.finished) session.submit(null, CLOCK_MS)
+        while (!session.state.finished) session.submit(null, clockMs(session.state.round))
         val report = session.report()
         assertEquals(0, report.rating)
         assertEquals("The Overthinker", report.style.name)
-        assertNotNull(report.turningPoint)
+        assertNotNull(report.visibleMiss)
+    }
+
+    @Test fun visibleMissIsTheBestSamePlayCallOnThatRound() {
+        for (match in matches.take(50)) {
+            val dice = Dice(match.seed)
+            val session = Session(match)
+            while (!session.state.finished) {
+                val options = legalCalls(session.state) + null
+                session.submit(options[dice.next(0, options.lastIndex)], 0)
+            }
+            val gaps = session.records.map { record ->
+                val plays = setOf(null, record.outcome.call?.play)
+                legalCalls(record.state).filter { it.play in plays }
+                    .maxOf { resolve(record.state, record.scene, it).points } - record.outcome.points
+            }
+            val miss = session.report().visibleMiss
+            assertEquals(gaps.max().takeIf { it > 0 }, miss?.gain, "seed ${match.seed}")
+            if (miss != null) {
+                val record = session.records[miss.round]
+                assertEquals(gaps[miss.round], miss.gain)
+                assertTrue(miss.better.play == null || miss.better.play == record.outcome.call?.play)
+                assertEquals(record.outcome.points + miss.gain, resolve(record.state, record.scene, miss.better).points)
+            }
+        }
+    }
+
+    @Test fun perfectPlayerWhoGivesUpPointsNowStillFinishesPerfect() {
+        val sacrifices = matches.count { match ->
+            val session = Session(match)
+            while (!session.state.finished) session.submit(session.solver.best(session.state), 0)
+            val report = session.report()
+            assertEquals(match.perfect, report.points, "seed ${match.seed}")
+            report.visibleMiss != null
+        }
+        assertTrue(sacrifices > 0, "no seed makes perfect play pass up points on the board")
     }
 
     @Test fun slowestMatchFitsInNinetySeconds() {

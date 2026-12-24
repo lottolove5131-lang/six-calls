@@ -17,7 +17,7 @@ private const val DEMO_READ_MS = 3_200.0
 private const val MAX_FRAME_MS = 250.0
 private val BLOCKED = setOf("ASS", "FAG", "FUK", "FUC", "CUM", "KKK", "NIG", "TIT", "SEX")
 
-private const val DEMO_LINE = "Blue is you, red is them. Shorter rail gets there first."
+private const val DEMO_LINE = "Blue is you. The shorter rail arrives first. A tie goes to red."
 
 private fun el(id: String) = document.getElementById(id) as HTMLElement
 
@@ -162,10 +162,10 @@ class Game(private val fixedSeed: Int?, private val idleMs: Double) {
         val state = session.state
         return when {
             state.round == 0 -> "Tap a lane where your 5 beats their guards."
-            state.round == 1 -> "Now backup is coming. Will it get there before you?"
-            state.squad < FULL_SQUAD -> "You lost the last lane, so you have 4 this time."
+            state.round == 1 -> "Red backup is coming. If you arrive together, it counts."
+            state.squad < FULL_SQUAD -> "One player down for this call only: you have 4."
             state.round == 2 -> "Plays below work once each. Tap one, then a lane."
-            state.alert != null -> "They added a guard to lane ${state.alert + 1}, where you just were."
+            state.alert != null -> "They expect you in lane ${state.alert + 1}, so it has 1 more guard."
             else -> "Tap a lane."
         }
     }
@@ -271,10 +271,15 @@ class Game(private val fixedSeed: Int?, private val idleMs: Double) {
             item.appendChild(make("small", record.outcome.call?.let { "Lane ${it.lane + 1}" } ?: "No call"))
             calls.appendChild(item)
         }
-        el("turning").textContent = report.turningPoint?.let {
-            val how = it.better.play?.let { play -> " with ${play.title}" } ?: ""
-            "You scored ${report.points} of a possible ${report.perfect}. Biggest miss: on call ${it.round + 1}, lane ${it.better.lane + 1}$how was worth ${it.gain} more by the end."
-        } ?: "You scored all ${report.points} possible points."
+        val miss = report.visibleMiss
+        el("turning").textContent = when {
+            report.points == report.perfect -> "You scored all ${report.points} possible points."
+            miss == null -> "You scored ${report.points} of a possible ${report.perfect}. You took the best open lane on every call. The rest comes from plays and planning ahead."
+            else -> {
+                val how = miss.better.play?.let { play -> " with ${play.title}" } ?: ""
+                "You scored ${report.points} of a possible ${report.perfect}. Biggest miss: on call ${miss.round + 1}, lane ${miss.better.lane + 1}$how had ${miss.gain} more on the board."
+            }
+        }
         el("entry").classList.toggle("open", Store.qualifies(report.rating))
         el("saved").textContent = ""
         drawSlots()

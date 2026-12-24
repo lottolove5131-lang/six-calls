@@ -31,7 +31,7 @@ h1, h2 { font-family: var(--cond); font-weight: 700; line-height: 1.02; text-wra
 .bar { background: var(--ink); color: #fff; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px; }
 .brand, .score { font: 700 24px/1 var(--cond); }
 .unit { font-size: .7em; }
-.sound { background: none; border: 0; min-height: 32px; font: 600 15px/1 var(--cond); color: #D5E0E7; margin-left: auto; }
+.sound { background: none; border: 0; min-height: 32px; font: 600 15px/1 var(--cond); color: #D5E0E7; margin-left: auto; white-space: nowrap; }
 .bar :focus-visible { outline-color: var(--play); }
 .pips { display: flex; gap: 6px; }
 .pips li { width: 22px; height: 22px; border-radius: 50%; border: 2px solid #8FA3B8; display: grid; place-items: center; font: 700 14px/1 var(--cond); }
@@ -136,7 +136,7 @@ body:not([data-phase="attract"]) .intro { display: none; }
 .quiet { justify-self: start; min-height: 44px; background: none; border: 2px solid #8FA3B8; border-radius: 8px; color: #fff; padding: 6px 14px; }
 
 @media (max-width: 599px) {
-  body:is([data-phase="count"], [data-phase="decide"], [data-phase="resolve"]) .brand { display: none; }
+  body:not([data-phase="attract"]) .brand { display: none; }
 }
 @media (min-width: 900px) {
   #game { grid-template: auto 1fr / minmax(240px, 22vw) 1fr; }

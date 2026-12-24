@@ -24,6 +24,11 @@ class RulesTest {
         assertEquals("Backup arrived when you did. 5 against 5.", explain(outcome))
     }
 
+    @Test fun aOneSecondLeadThatMattersIsCalledOut() {
+        val close = Scene(listOf(Lane(300, guards = 2, backup = 3, backupTime = 4, travel = 3)))
+        assertEquals("Just in time! Their backup was 1s too late.", explain(resolve(start, close, Call(0))))
+    }
+
     @Test fun equalNumbersDoNotTakeTheLane() {
         val outcome = resolve(start, scene, Call(2))
         assertFalse(outcome.taken)

@@ -13,7 +13,9 @@ kotlin {
             commonWebpackConfig { outputFileName = "six-calls.js" }
             testTask { enabled = false }
         }
-        nodejs()
+        nodejs {
+            testTask { useMocha { timeout = "20s" } }
+        }
         binaries.executable()
     }
     sourceSets {

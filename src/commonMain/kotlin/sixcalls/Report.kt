@@ -1,11 +1,10 @@
 package sixcalls
 
-const val FIRST_CLOCK_MS = 12_000
-const val CLOCK_MS = 9_000
+private val CLOCKS_MS = listOf(15_000, 12_000, 10_000, 9_000, 8_000, 8_000)
 const val RESOLVE_MS = 4_000
 const val COUNT_IN_MS = 3_000
 
-fun clockMs(round: Int) = if (round == 0) FIRST_CLOCK_MS else CLOCK_MS
+fun clockMs(round: Int) = CLOCKS_MS[round]
 
 val LONGEST_MATCH_MS = COUNT_IN_MS + (0 until ROUNDS).sumOf { clockMs(it) + RESOLVE_MS }
 
@@ -30,13 +29,14 @@ class Session(val match: Match) {
 
     fun report(): Report {
         check(state.finished) { "The match is still running" }
-        return buildReport(match, solver, records)
+        return buildReport(match, records)
     }
 }
 
 data class CoachStyle(val name: String, val evidence: String, val tip: String)
 
-data class TurningPoint(val round: Int, val better: Call, val gain: Int)
+/** The round where the most points were left on the board, judged only from what that round showed. */
+data class VisibleMiss(val round: Int, val better: Call, val gain: Int)
 
 data class Report(
     val points: Int,
@@ -44,7 +44,7 @@ data class Report(
     val rating: Int,
     val lanesTaken: Int,
     val style: CoachStyle,
-    val turningPoint: TurningPoint?,
+    val visibleMiss: VisibleMiss?,
 )
 
 /** 0 to 1000: 900 for points against the best possible match, 100 for speed on lanes taken. */
@@ -55,11 +55,14 @@ fun rating(points: Int, perfect: Int, records: List<RoundRecord>): Int {
     return accuracy + (speed * 100 / (ROUNDS * 1000L)).toInt()
 }
 
-private fun buildReport(match: Match, solver: Solver, records: List<RoundRecord>): Report {
+private fun buildReport(match: Match, records: List<RoundRecord>): Report {
     val points = records.sumOf { it.outcome.points }
-    val turning = records.withIndex().map { (round, record) ->
-        val gain = solver.remaining(record.state) - solver.worth(record.state, record.outcome.call)
-        TurningPoint(round, solver.best(record.state), gain)
+    val miss = records.withIndex().map { (round, record) ->
+        val plays = listOf(null, record.outcome.call?.play).distinct()
+        val (better, available) = plays.flatMap { play -> (0 until LANES).map { Call(it, play) } }
+            .map { it to resolve(record.state, record.scene, it).points }
+            .maxBy { it.second }
+        VisibleMiss(round, better, available - record.outcome.points)
     }.maxBy { it.gain }.takeIf { it.gain > 0 }
     return Report(
         points = points,
@@ -67,7 +70,7 @@ private fun buildReport(match: Match, solver: Solver, records: List<RoundRecord>
         rating = rating(points, match.perfect, records),
         lanesTaken = records.count { it.outcome.taken },
         style = coachStyle(points, match.perfect, records),
-        turningPoint = turning,
+        visibleMiss = miss,
     )
 }
 
@@ -79,6 +82,7 @@ fun coachStyle(points: Int, perfect: Int, records: List<RoundRecord>): CoachStyl
     val small = prizes.count { it == 100 }
     val repeats = called.count { it.state.alert == it.outcome.call!!.lane }
     val playsUsed = called.count { it.outcome.call!!.play != null }
+    val doubled = called.any { it.outcome.taken && it.outcome.call!!.play == Play.DOUBLE }
     val average = if (called.isEmpty()) 0 else called.sumOf { it.usedMs } / called.size
     val seconds = "${average / 1000}.${average % 1000 / 100}s"
     return when {
@@ -87,7 +91,7 @@ fun coachStyle(points: Int, perfect: Int, records: List<RoundRecord>): CoachStyl
         missed >= 2 ->
             CoachStyle("The Overthinker", "The clock beat you on $missed calls.", "A lost lane costs the same as no call. Guess.")
         big >= 4 ->
-            CoachStyle("The Big-Game Caller", "You went for the 300 lane $big times.", "Save Double for a 300 lane that is already open.")
+            CoachStyle("The Big-Game Caller", "You went for the 300 lane $big times.", if (doubled) "Now try a 200 lane they are not watching." else "Save Double for a 300 lane that is already open.")
         repeats >= 3 ->
             CoachStyle("The Hammer", "You called the same lane twice running $repeats times.", "They add a guard where you just were. Move.")
         small >= 3 ->
@@ -107,7 +111,9 @@ fun explain(outcome: Outcome): String {
     val us = outcome.attackers
     val them = view.defenders
     val lead = view.travel - view.backupTime
+    val closeCall = us <= view.guards + view.backup && lead == -1
     return when {
+        outcome.taken && closeCall -> "Just in time! Their backup was 1s too late."
         outcome.taken && view.backup > 0 -> "$us beats $them. Their backup was still ${-lead}s away.".takeIf { !view.backupInTime }
             ?: "$us beats $them, even with their backup there."
         outcome.taken -> "$us beats $them."
