@@ -2,14 +2,14 @@ package sixcalls
 
 /** Exact best play for one match, by dynamic programming over every reachable state. */
 class Solver(private val scenes: List<Scene>) {
-    private data class Key(val round: Int, val squad: Int, val alert: Int?, val plays: Set<Play>)
+    private data class Key(val round: Int, val alert: Int?, val plays: Set<Play>)
 
     private val memo = HashMap<Key, Int>()
 
     /** The most points still available from [state] to the end of the match. */
     fun remaining(state: MatchState): Int {
         if (state.finished) return 0
-        return memo.getOrPut(Key(state.round, state.squad, state.alert, state.plays)) {
+        return memo.getOrPut(Key(state.round, state.alert, state.plays)) {
             legalCalls(state).maxOf { worth(state, it) }
         }
     }

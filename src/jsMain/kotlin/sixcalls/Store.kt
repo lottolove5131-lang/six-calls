@@ -6,34 +6,62 @@ import kotlin.js.Date
 
 data class Entry(val name: String, val rating: Int, val at: Double)
 
+/** Connects windows of the same browser. No server and no network. */
+object Link {
+    const val HELLO = "hello"
+    const val SCORES = "scores"
+    private val channel: dynamic = js("typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('six-calls')")
+
+    fun send(line: String) {
+        if (channel != null) channel.postMessage(line)
+    }
+
+    /** One listener per window. */
+    fun listen(action: (String) -> Unit) {
+        if (channel != null) channel.onmessage = { event: dynamic -> action(event.data.toString()) }
+        window.addEventListener("storage", { action(SCORES) })
+    }
+}
+
 /** Today's leaderboard. Lives in this browser only, so it needs no network and no account. */
 object Store {
     const val SIZE = 10
+    private const val PREFIX = "six-calls/20"
     private var fallback = emptyList<Entry>()
-    private val channel: dynamic = js("typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('six-calls')")
 
     private fun key(): String {
         val now = Date()
         return "six-calls/${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}"
     }
 
+    /** Rows that cannot be read are skipped, so one damaged save does not empty the board or stop the game. */
     fun today(): List<Entry> = try {
         val raw = localStorage.getItem(key())
-        if (raw == null) fallback else JSON.parse<Array<dynamic>>(raw)
-            .map { Entry(it.name.toString(), (it.rating as Number).toInt(), (it.at as Number).toDouble()) }
+        if (raw == null) fallback.takeIf { !storageWorks }.orEmpty() else JSON.parse<Array<dynamic>>(raw).mapNotNull(::readRow).sortedWith(ORDER).take(SIZE)
     } catch (_: Throwable) {
         fallback
     }
 
     fun qualifies(rating: Int) = rating > 0 && today().let { it.size < SIZE || rating > it.last().rating }
 
-    fun add(entry: Entry) = write((today() + entry).sortedWith(compareByDescending<Entry> { it.rating }.thenBy { it.at }).take(SIZE))
+    fun add(entry: Entry) = write((today() + entry).sortedWith(ORDER).take(SIZE))
 
     fun clear() = write(emptyList())
 
+    private val ORDER = compareByDescending<Entry> { it.rating }.thenBy { it.at }
+
+    private var storageWorks = true
+
+    private fun readRow(row: dynamic): Entry? {
+        val name = (row?.name as? String)?.takeIf { it.length == 3 } ?: return null
+        val rating = (row.rating as? Number)?.toInt()?.takeIf { it in 1..1000 } ?: return null
+        val at = (row.at as? Number)?.toDouble() ?: return null
+        return Entry(name, rating, at)
+    }
+
     private fun write(entries: List<Entry>) {
         fallback = entries
-        try {
+        storageWorks = try {
             val rows = entries.map { entry ->
                 val row: dynamic = js("({})")
                 row.name = entry.name
@@ -42,18 +70,17 @@ object Store {
                 row
             }
             localStorage.setItem(key(), JSON.stringify(rows.toTypedArray()))
+            dropOtherDays()
+            true
         } catch (_: Throwable) {
+            false
         }
-        announce("")
+        Link.send(Link.SCORES)
     }
 
-    fun announce(live: String) {
-        if (channel != null) channel.postMessage(live)
-    }
-
-    /** Runs [action] when another window changes the scores or reports a match in progress. */
-    fun listen(action: (String) -> Unit) {
-        if (channel != null) channel.onmessage = { event: dynamic -> action(event.data.toString()) }
-        window.addEventListener("storage", { action("") })
+    private fun dropOtherDays() {
+        (0 until localStorage.length).mapNotNull { localStorage.key(it) }
+            .filter { it.startsWith(PREFIX) && it != key() }
+            .forEach { localStorage.removeItem(it) }
     }
 }

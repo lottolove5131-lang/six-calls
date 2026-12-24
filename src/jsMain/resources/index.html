@@ -48,6 +48,7 @@
       <div class="review">
         <ol id="calls" class="calls"></ol>
         <p id="turning" class="turning"></p>
+        <div id="compare" class="compare"></div>
         <form id="entry" class="entry">
           <p>You made today's top 10. Pick your initials.</p>
           <div id="slots" class="slots"></div>
@@ -64,11 +65,34 @@
   </section>
 </div>
 
-<div id="board" class="bigboard">
-  <h1>Today's best shotcallers</h1>
-  <ol id="bigtop" class="top"></ol>
-  <p id="live" class="live" role="status"></p>
-  <button id="clear" class="quiet" type="button">Clear today's scores</button>
+<div id="board" class="crowd">
+  <header class="bar">
+    <p class="brand">Six Calls</p>
+    <ol id="boardpips" class="pips" aria-label="Calls so far"></ol>
+    <ul id="boardplays" class="uses" aria-label="Plays left"></ul>
+    <p class="score"><span id="boardscore">0</span> <span class="unit">pts</span></p>
+  </header>
+  <section class="lanesview">
+    <div class="cues"><h1 id="cue" role="status"></h1><p id="why"></p></div>
+    <canvas id="arena" aria-label="The three lanes"></canvas>
+    <div id="boardclock" class="clock" aria-hidden="true"><div id="boardclockfill" class="fill"></div><b id="boardclocknum"></b></div>
+    <p id="stakes"></p>
+  </section>
+  <section class="standings">
+    <div>
+      <h1>You would have called it better.</h1>
+      <p>Prove it. Six calls, 90 seconds.</p>
+      <button id="clear" class="quiet" type="button">Clear today's scores</button>
+    </div>
+    <div><h2>Today's best</h2><ol id="bigtop" class="top"></ol></div>
+  </section>
+  <section class="verdictview">
+    <p class="label">Coach rating</p>
+    <p class="rating"><span id="boardrating"></span><small>/1000</small></p>
+    <h1 id="boardstyle"></h1>
+    <p id="boardplace"></p>
+    <ol id="boardcalls" class="calls"></ol>
+  </section>
 </div>
 <noscript>Six Calls needs JavaScript to run.</noscript>
 <script src="six-calls.js"></script>

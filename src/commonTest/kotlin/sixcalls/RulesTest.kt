@@ -15,18 +15,18 @@ class RulesTest {
     @Test fun backupThatIsLateDoesNotCount() {
         val outcome = resolve(start, scene, Call(0))
         assertTrue(outcome.taken)
-        assertEquals("5 beats 2. Their backup was still 2s away.", explain(outcome))
+        assertEquals("5 beats 2. Their backup was 2s too late.", explain(outcome))
     }
 
     @Test fun backupThatTiesDoesCount() {
         val outcome = resolve(start, scene, Call(1))
         assertFalse(outcome.taken)
-        assertEquals("Backup arrived when you did. 5 against 5.", explain(outcome))
+        assertEquals("Backup arrived when you did: 5 against 5.", explain(outcome))
     }
 
-    @Test fun aOneSecondLeadThatMattersIsCalledOut() {
+    @Test fun aOneSecondLeadIsExplained() {
         val close = Scene(listOf(Lane(300, guards = 2, backup = 3, backupTime = 4, travel = 3)))
-        assertEquals("Just in time! Their backup was 1s too late.", explain(resolve(start, close, Call(0))))
+        assertEquals("5 beats 2. Their backup was 1s too late.", explain(resolve(start, close, Call(0))))
     }
 
     @Test fun equalNumbersDoNotTakeTheLane() {
@@ -53,11 +53,11 @@ class RulesTest {
         assertEquals(2, viewLane(next, scene, 1, null).guards)
     }
 
-    @Test fun losingACallCostsOnePlayerForOneRound() {
+    @Test fun losingACallCostsNothingElse() {
         val afterLoss = advance(start, resolve(start, scene, Call(2)))
-        assertEquals(SHORT_SQUAD, afterLoss.squad)
-        val afterWin = advance(afterLoss, resolve(afterLoss, scene, Call(0)))
-        assertEquals(FULL_SQUAD, afterWin.squad)
-        assertEquals(SHORT_SQUAD, advance(start, resolve(start, scene, null)).squad)
+        val afterMissedClock = advance(start, resolve(start, scene, null))
+        assertEquals(MatchState(round = 1, alert = 2), afterLoss)
+        assertEquals(MatchState(round = 1), afterMissedClock)
+        assertEquals("The clock ran out.", explain(resolve(start, scene, null)))
     }
 }

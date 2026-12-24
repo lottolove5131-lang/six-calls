@@ -2,8 +2,7 @@ package sixcalls
 
 const val ROUNDS = 6
 const val LANES = 3
-const val FULL_SQUAD = 5
-const val SHORT_SQUAD = 4
+const val SQUAD = 5
 
 /** A lane as drawn on the board. Times are in seconds. */
 data class Lane(
@@ -27,7 +26,6 @@ data class Call(val lane: Int, val play: Play? = null)
 /** [alert] is the lane called last round: the rivals post one extra guard there. */
 data class MatchState(
     val round: Int = 0,
-    val squad: Int = FULL_SQUAD,
     val alert: Int? = null,
     val plays: Set<Play> = Play.entries.toSet(),
     val points: Int = 0,
@@ -50,11 +48,13 @@ data class LaneView(
 
 data class Outcome(
     val call: Call?,
-    val attackers: Int,
     val view: LaneView?,
     val taken: Boolean,
     val points: Int,
-)
+) {
+    /** How many more players you had than they did. Zero or less loses. */
+    val margin get() = if (view == null) 0 else SQUAD - view.defenders
+}
 
 fun viewLane(state: MatchState, scene: Scene, lane: Int, play: Play?): LaneView {
     val base = scene.lanes[lane]
@@ -72,16 +72,15 @@ fun viewLane(state: MatchState, scene: Scene, lane: Int, play: Play?): LaneView 
 
 /** You take a lane when you arrive with more players than the rivals have there. A null call is a missed clock. */
 fun resolve(state: MatchState, scene: Scene, call: Call?): Outcome {
-    if (call == null) return Outcome(null, state.squad, null, taken = false, points = 0)
+    if (call == null) return Outcome(null, null, taken = false, points = 0)
     require(call.play == null || call.play in state.plays) { "${call.play} was already used" }
     val view = viewLane(state, scene, call.lane, call.play)
-    val taken = state.squad > view.defenders
-    return Outcome(call, state.squad, view, taken, if (taken) view.value else 0)
+    val taken = SQUAD > view.defenders
+    return Outcome(call, view, taken, if (taken) view.value else 0)
 }
 
 fun advance(state: MatchState, outcome: Outcome) = MatchState(
     round = state.round + 1,
-    squad = if (outcome.taken) FULL_SQUAD else SHORT_SQUAD,
     alert = outcome.call?.lane,
     plays = outcome.call?.play?.let { state.plays - it } ?: state.plays,
     points = state.points + outcome.points,

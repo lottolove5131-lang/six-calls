@@ -2,7 +2,7 @@ package sixcalls
 
 import kotlin.test.*
 
-private val matches by lazy { (1..300).map { generateMatch(it) } }
+internal val matches by lazy { (1..300).map { generateMatch(it) } }
 
 class MatchTest {
     @Test fun sameSeedSameMatch() {
@@ -126,6 +126,6 @@ class MatchTest {
     }
 
     private companion object {
-        const val KNOWN_SEED_FINGERPRINT = "11004,36004,26002|24322,15455,32252|34416,21145,12343|11252,21352,32355|22005,15256,33423|33365,23456,11004"
+        const val KNOWN_SEED_FINGERPRINT = "22004,35004,13006|35455,12252,25005|21426,32352,12353|12113,34004,22325|32454,21412,11422|11433,32454,23423"
     }
 }

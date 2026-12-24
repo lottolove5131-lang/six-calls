@@ -42,38 +42,75 @@ fun generateMatch(seed: Int): Match {
     error("No fair match for seed $seed")
 }
 
+const val LONGEST_TRAVEL = 6
+
+/** One time in this many, a later call is as simple as it looks. Otherwise the call number would give the trap away. */
+private const val HONEST_ONE_IN = 4
+
 private fun generateScene(dice: Dice, round: Int): Scene {
+    val honest = round >= 2 && dice.next(1, HONEST_ONE_IN) == 1
     while (true) {
         val values = dice.shuffle(listOf(100, 200, 300))
         val scene = Scene(values.map { generateLane(dice, it, round) })
-        if (alwaysPlayable(scene, round) && worthReading(scene, round)) return scene
+        if (alwaysPlayable(scene, round) && (if (honest) looksRightAndIs(scene, round) else fitsTheCurve(scene, round))) return scene
     }
 }
 
 private fun generateLane(dice: Dice, value: Int, round: Int): Lane {
-    val travel = dice.next(2, 6)
+    val travel = dice.next(2, LONGEST_TRAVEL)
     if (round == 0) return Lane(value, dice.next(1, 6), 0, 0, travel)
     val backup = if (dice.next(1, 5) == 1) 0 else dice.next(1, 4)
     val backupTime = if (backup == 0) 0 else dice.next(1, 6)
     return Lane(value, dice.next(1, 5), backup, backupTime, travel)
 }
 
+/** Every lane the rivals could be expecting you in when this round starts. */
+fun possibleAlerts(round: Int): List<Int?> = if (round == 0) listOf(null) else listOf(null, 0, 1, 2)
+
 /** However the match has gone so far, at least one lane can be taken without a play. */
-fun alwaysPlayable(scene: Scene, round: Int): Boolean {
-    val squads = if (round == 0) listOf(FULL_SQUAD) else listOf(FULL_SQUAD, SHORT_SQUAD)
-    val alerts = if (round == 0) listOf(null) else listOf(null, 0, 1, 2)
-    return squads.all { squad ->
-        alerts.all { alert ->
-            val state = MatchState(round = round, squad = squad, alert = alert)
-            (0 until LANES).any { resolve(state, scene, Call(it)).taken }
-        }
-    }
+fun alwaysPlayable(scene: Scene, round: Int): Boolean = possibleAlerts(round).all { alert ->
+    val state = MatchState(round = round, alert = alert)
+    (0 until LANES).any { resolve(state, scene, Call(it)).taken }
 }
 
-/** After the opening round, at least one lane must look different from what it turns out to be. */
-private fun worthReading(scene: Scene, round: Int): Boolean {
-    if (round == 0) return scene.lanes.any { it.guards >= FULL_SQUAD }
-    val trap = scene.lanes.any { it.guards < FULL_SQUAD && it.backupTime <= it.travel && it.guards + it.backup >= FULL_SQUAD }
-    val opening = scene.lanes.any { it.guards < FULL_SQUAD && it.backupTime > it.travel && it.guards + it.backup >= FULL_SQUAD }
-    return trap || opening
+/** The lane a first-time player reaches for: the one that looks emptiest right now. */
+fun emptiestLane(state: MatchState, scene: Scene): Int =
+    (0 until LANES).minBy { viewLane(state, scene, it, null).guards * 1000 - scene.lanes[it].value }
+
+/** The most points on the board without spending a play. */
+fun bestLane(state: MatchState, scene: Scene): Int =
+    (0 until LANES).maxBy { resolve(state, scene, Call(it)).points }
+
+/** Seconds between their backup and you. Positive means they were first. */
+private fun lead(lane: Lane) = lane.travel - lane.backupTime
+
+private fun Lane.isTrap() = guards < SQUAD && backup > 0 && lead(this) >= 0 && guards + backup >= SQUAD
+private fun Lane.looksShutButIsOpen() = guards < SQUAD && lead(this) < 0 && guards + backup >= SQUAD
+
+/** The emptiest lane is the right one, with a trap or a late backup elsewhere to make you wonder. */
+fun looksRightAndIs(scene: Scene, round: Int): Boolean {
+    val calm = MatchState(round = round)
+    val emptiest = emptiestLane(calm, scene)
+    return emptiest == bestLane(calm, scene) && scene.lanes.withIndex().any { (lane, it) -> lane != emptiest && (it.isTrap() || it.looksShutButIsOpen()) }
+}
+
+/**
+ * Calls 1 and 2: the emptiest lane is the right answer, whatever happened before.
+ * Calls 3 and 4: the emptiest lane is a trap, and the backup beats you there by 2 seconds or more.
+ * Calls 5 and 6: the trap closes by 1 second or less, and the best lane is one that opens by 1 second.
+ */
+fun fitsTheCurve(scene: Scene, round: Int): Boolean {
+    val calm = MatchState(round = round)
+    val emptiest = scene.lanes[emptiestLane(calm, scene)]
+    return when (round) {
+        0, 1 -> possibleAlerts(round).all { alert ->
+            val state = MatchState(round = round, alert = alert)
+            emptiestLane(state, scene) == bestLane(state, scene) && scene.lanes.any { it.guards >= SQUAD }
+        }
+        2, 3 -> emptiest.isTrap() && lead(emptiest) >= 2
+        else -> {
+            val best = scene.lanes[bestLane(calm, scene)]
+            emptiest.isTrap() && lead(emptiest) <= 1 && best.looksShutButIsOpen() && lead(best) == -1
+        }
+    }
 }

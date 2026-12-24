@@ -1,4 +1,4 @@
-const CACHE = "six-calls-1";
+const CACHE = "six-calls-2";
 const FILES = ["./", "index.html", "styles.css", "six-calls.js", "icon.svg",
   "fonts/barlow-condensed-latin-600-normal.woff2",
   "fonts/barlow-condensed-latin-700-normal.woff2",

@@ -1,0 +1,52 @@
+> Task :cleanJvmTest
+> Task :cleanJsNodeTest
+> Task :kmpPartiallyResolvedDependenciesChecker
+> Task :kotlinKotlinNpmCachesSetup
+> Task :compileKotlinJvm
+> Task :jvmMainClasses
+> Task :jvmJar
+> Task :compileKotlinJs
+> Task :compileTestKotlinJvm
+> Task :balanceReport
+5000 matches generated in 1332 ms
+Perfect score: lowest 1300, middle 1800, highest 2000
+Average share of a perfect score:
+  Fewest guards now             38.7%  (highest 55%)
+  Always the 300 lane           32.1%  (highest 53%)
+  Always the 100 lane           17.9%  (highest 40%)
+  Best lane, plays never used   67.8%  (highest 80%)
+  Random taps                   37.6%
+How often each way of reading the board finds the best lane, call by call:
+  Emptiest lane right now      100%  100%   20%   21%   20%   20%
+  Fears every backup           100%   87%   75%   75%   31%   31%
+> Task :jvmTestClasses
+> Task :jvmTest
+> Task :jsMainClasses
+> Task :compileTestKotlinJs
+> Task :jsTestClasses
+> Task :compileProductionExecutableKotlinJs
+> Task :compileTestDevelopmentExecutableKotlinJs
+> Task :jsProductionExecutableCompileSync
+> Task :jsTestTestDevelopmentExecutableCompileSync
+> Task :jsNodeTest
+> Task :jsBrowserProductionWebpack
+asset six-calls.js 126 KiB [emitted] [minimized] (name: main) 1 related asset
+ 189 KiB [built] [code generated] [35 warnings]
+ 213 KiB [built] [code generated] [12 warnings]
+webpack 5.111.1 compiled successfully in 1705 ms
+> Task :jsBrowserDistribution
+[Incubating] Problems report is available at: file:///
+BUILD SUCCESSFUL in 12s
+29 actionable tasks: 18 executed, 11 up-to-date
+
+Tests per class (from build/test-results)
+  jvmTest     CurveTest   4 tests, 0 failures
+  jvmTest     FeedTest    3 tests, 0 failures
+  jvmTest     MatchTest   12 tests, 0 failures
+  jvmTest     RulesTest   8 tests, 0 failures
+  jvmTest     StageTest   7 tests, 0 failures
+  jsNodeTest  CurveTest   4 tests, 0 failures
+  jsNodeTest  FeedTest    3 tests, 0 failures
+  jsNodeTest  MatchTest   12 tests, 0 failures
+  jsNodeTest  RulesTest   8 tests, 0 failures
+  jsNodeTest  StageTest   7 tests, 0 failures
