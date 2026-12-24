@@ -23,8 +23,9 @@ class FeedTest {
 
     @Test fun brokenLinesAreIgnored() {
         val broken = listOf(
-            "", "six1", "Playing now", "six0|a|DECIDE|0|1|-|", "six1|a|NOPE|0|1|-|", "six1|a|DECIDE|-5|1|-|", "six1|a|DECIDE|x|1|-|",
-            "six1|a|DECIDE|0|1|9|", "six1|a|DECIDE|0|1|-|7-:10", "six1|a|DECIDE|0|1|-|0-", "six1|a|DECIDE|0|1|-|x:1,x:1,x:1,x:1,x:1,x:1,x:1",
+            "", "six1", "Playing now", "six0|a|DECIDE|0|1|-|", "six2|a|NOPE|0|1|-||-", "six2|a|DECIDE|-5|1|-||-", "six2|a|DECIDE|x|1|-||-",
+            "six2|a|DECIDE|0|1|9||-", "six2|a|DECIDE|0|1|-|7-:10|-", "six2|a|DECIDE|0|1|-|0-|-", "six2|a|DECIDE|0|1|-|x:1,x:1,x:1,x:1,x:1,x:1,x:1|-",
+            "six2|a|DECIDE|0|1|-||", "six2|a|DECIDE|0|1|-||3ACE", "six2|a|DECIDE|0|1|-||1<b>", "six2|a|DECIDE|0|1|-||1ACES",
         )
         for (line in broken) assertNull(Feed.decode(line), line)
     }

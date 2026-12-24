@@ -38,7 +38,7 @@ fun fillTop(list: Element, fresh: Entry? = null) {
     if (entries.isEmpty()) list.appendChild(make("li", "No scores yet today. Set the first one.", "none"))
     entries.forEachIndexed { index, entry ->
         val row = make("li", style = if (entry == fresh) "fresh" else "")
-        row.append(make("span", "${index + 1}"), make("span", entry.name), make("span", "${entry.rating}"))
+        row.append(make("span", "${index + 1}"), make("span", entry.name), make("span", "${entry.rating}"), make("small", if (entry.stops == 0) "" else if (entry.stops == 1) "1 stop" else "${entry.stops} stops"))
         list.appendChild(row)
     }
 }

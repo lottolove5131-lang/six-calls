@@ -8,6 +8,9 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 private const val RING = 25.0
+
+/** Already counted in the number on the disc. */
+const val NEW_GUARD = "1 is new"
 private const val US = "#1551C4"
 private const val THEM = "#C8321F"
 
@@ -46,6 +49,8 @@ class LanePanel(private val index: Int, onPick: () -> Unit) {
     private val guards = Token(THEM)
     private val us = Token(US)
     private var layout = TALL
+    private var runners = "You"
+    private var posted = ""
 
     init {
         button.type = "button"
@@ -55,7 +60,9 @@ class LanePanel(private val index: Int, onPick: () -> Unit) {
         button.appendChild(svg)
     }
 
-    fun show(view: LaneView, doubled: Boolean, wide: Boolean) {
+    fun show(view: LaneView, doubled: Boolean, wide: Boolean, runners: String = "You", posted: String = NEW_GUARD) {
+        this.runners = runners
+        this.posted = posted
         layout = if (wide) WIDE else TALL
         svg.setAttribute("viewBox", layout.viewBox)
         button.className = if (doubled) "lane doubled" else "lane"
@@ -80,13 +87,13 @@ class LanePanel(private val index: Int, onPick: () -> Unit) {
         val backupLeft = view.backupTime - seconds
         val joined = view.backup > 0 && backupLeft <= 0
         guards.show(if (joined) view.guards + view.backup else view.guards, "", layout.guards, 0.0)
-        guards.caption(if (view.expected) "+1 guard" else "Guards", "", layout, view.expected)
+        guards.caption(if (view.expected) posted else "Guards", "", layout, view.expected)
         if (view.backup == 0 || joined) backup.hide() else {
             backup.show(view.backup, "+", layout.backup(backupLeft), -spin)
             backup.caption("Backup", "${view.backupTime}s", layout)
         }
         us.show(SQUAD, "", layout.us(maxOf(0.0, view.travel - seconds)), spin)
-        us.caption("You", "${view.travel}s", layout)
+        us.caption(runners, "${view.travel}s", layout)
     }
 
     fun mark(role: String) = button.classList.add(role)
@@ -126,7 +133,7 @@ class LanePanel(private val index: Int, onPick: () -> Unit) {
 
     private fun describe(view: LaneView): String {
         val backup = if (view.backup == 0) "No backup." else "${view.backup} backup in ${view.backupTime} seconds."
-        val extra = if (view.expected) " One extra guard because you were just here." else ""
+        val extra = if (view.extra == TRAP_GUARDS) " $TRAP_GUARDS of them were posted by the player before you." else if (view.expected) " One extra guard because you were just here." else ""
         return "Lane ${index + 1}, ${view.value} points. ${view.guards} guards. $backup Your $SQUAD arrive in ${view.travel} seconds.$extra"
     }
 

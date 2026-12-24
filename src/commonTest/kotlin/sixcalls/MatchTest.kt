@@ -59,7 +59,7 @@ class MatchTest {
 
     @Test fun habitsNeverBeatReading() {
         for (match in matches) for ((habit, limit) in HABIT_LIMITS) {
-            assertTrue(playOut(match.scenes, habit.choose) * 100 <= match.perfect * limit, "seed ${match.seed} $habit")
+            assertTrue(playOut(match.scenes, choose = habit.choose) * 100 <= match.perfect * limit, "seed ${match.seed} $habit")
         }
     }
 
@@ -126,6 +126,6 @@ class MatchTest {
     }
 
     private companion object {
-        const val KNOWN_SEED_FINGERPRINT = "22004,35004,13006|35455,12252,25005|21426,32352,12353|12113,34004,22325|32454,21412,11422|11433,32454,23423"
+        const val KNOWN_SEED_FINGERPRINT = "22004,35004,13006|35455,12252,25005|21426,32352,12353|12113,34004,22325|32454,21412,11422|23254,13164,32434"
     }
 }

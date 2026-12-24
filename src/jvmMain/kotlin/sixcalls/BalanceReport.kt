@@ -10,7 +10,7 @@ fun main(args: Array<String>) {
     println("Perfect score: lowest ${perfect.first()}, middle ${perfect[matches / 2]}, highest ${perfect.last()}")
     println("Average share of a perfect score:")
     for (habit in Habit.entries) {
-        val shares = generated.map { playOut(it.scenes, habit.choose) * 100.0 / it.perfect }
+        val shares = generated.map { playOut(it.scenes, choose = habit.choose) * 100.0 / it.perfect }
         println("  %-28s %5.1f%%  (highest %.0f%%)".format(habit.label, shares.average(), shares.max()))
     }
     val dice = Dice(7)
@@ -21,6 +21,23 @@ fun main(args: Array<String>) {
     println("How often each way of reading the board finds the best lane, call by call:")
     printByCall("Emptiest lane right now", generated, ::emptiestLane)
     printByCall("Fears every backup", generated, ::fearfulLane)
+    println("The seventh tap, 2 guards against the next player's last call. How often each habit finds the most damaging lane:")
+    printTraps("The 300 lane", generated) { scene -> (0 until LANES).maxBy { scene.lanes[it].value } }
+    printTraps("The emptiest lane", generated) { scene -> emptiestLane(MatchState(round = ROUNDS - 1), scene) }
+    printTraps("The lane you would call", generated) { scene -> bestLane(MatchState(round = ROUNDS - 1), scene) }
+    printTraps("Any lane at random", generated) { dice.next(0, LANES - 1) }
+    val costs = generated.groupingBy { match -> (0 until LANES).maxOf { trapCost(match.scenes.last(), it) } }.eachCount().toSortedMap()
+    println("  Points the best placement takes away: " + costs.entries.joinToString { (cost, count) -> "$cost in ${count * 100 / matches}%" })
+    val guards = generated.groupingBy { match -> match.scenes.last().let { it.lanes[bestLane(MatchState(round = ROUNDS - 1), it)].guards } }.eachCount().toSortedMap()
+    println("  Guards already in the best lane: " + guards.entries.joinToString { (size, count) -> "$size in ${count * 100 / matches}%" })
+}
+
+private fun printTraps(label: String, generated: List<Match>, choose: (Scene) -> Int) {
+    val right = generated.count { match ->
+        val scene = match.scenes.last()
+        trapCost(scene, choose(scene)) == (0 until LANES).maxOf { trapCost(scene, it) }
+    }
+    println("  %-28s %5.1f%%".format(label, right * 100.0 / generated.size))
 }
 
 /** Counts every backup as if it always arrived. */

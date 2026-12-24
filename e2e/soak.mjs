@@ -87,6 +87,8 @@ let expected = [];
 let sync = [];
 let resets = [];
 let delay = [];
+let posted = null;
+const duels = { faced: 0, stopped: 0, beaten: 0 };
 const events = {};
 const note = (name) => { events[name] = (events[name] ?? 0) + 1; };
 const started = Date.now();
@@ -101,8 +103,8 @@ for (let match = 1; match <= Number(total); match++) {
   let interrupted = false;
   for (let round = 0; round < 6; round++) {
     await phase("decide");
-    if (match % 10 === 3 && round === 2) { await game.reload(); note("game window reloaded mid-match"); interrupted = true; }
-    if (match === 50 && round === 1) { await game.close(); game = await openGame(); note("game window closed and reopened mid-match"); interrupted = true; }
+    if (match % 10 === 3 && round === 2) { await game.reload(); note("game window reloaded mid-match"); interrupted = true; posted = null; }
+    if (match === 50 && round === 1) { await game.close(); game = await openGame(); note("game window closed and reopened mid-match"); interrupted = true; posted = null; }
     if (interrupted) {
       await phase("attract");
       await crowd.waitForFunction(() => document.querySelector("#board").classList.contains("unattended"), null, { timeout: 6000 }).catch(() => expect(false, `match ${match}: crowd kept a dead match`));
@@ -115,6 +117,17 @@ for (let match = 1; match <= Number(total); match++) {
       (events.rejoinMs ??= []).push(Date.now() - since);
     }
     if (match % 10 === 7 && round === 1) { await Promise.all([freeze(game, 6000), freeze(crowd, 6000)]); note("both windows frozen for 6 s, as when the computer sleeps"); }
+    if (match % 10 === 1 && round === 1) {
+      await crowd.evaluate(() => { document.querySelector("#board").style.display = "none"; });
+      await crowd.waitForTimeout(500);
+      await crowd.evaluate(() => { document.querySelector("#board").style.display = ""; });
+      note("crowd window shrunk to nothing and restored mid-match");
+    }
+    if (round === 5) {
+      const hint = await game.innerText("#message");
+      if (posted) duels.faced++;
+      expect(posted ? hint === `Last call. ${posted.by} posted 2 guards in lane ${posted.lane}.` : !/posted/.test(hint), `match ${match}: guards should be ${JSON.stringify(posted)}, game says "${hint}"`);
+    }
     const before = await game.innerText("#score");
     if (match % 20 === 11 && round === 4) note("clock allowed to run out"); else {
       const keys = await styles[style](round);
@@ -125,12 +138,22 @@ for (let match = 1; match <= Number(total); match++) {
     await game.waitForFunction(() => !/go!$/.test(document.querySelector("#message").textContent), null, { timeout: 6000 });
     const said = await game.innerText("#message");
     const heard = Date.now();
+    if (/guards held!/.test(said)) duels.stopped++;
+    if (/^Beat .* guards!/.test(said)) duels.beaten++;
     await crowd.waitForFunction((line) => { const cue = document.querySelector("#cue").textContent.replace(/ \+\d+$/, ""); return cue && line.startsWith(cue); }, said, { timeout: 1500 })
       .then(() => sync.push(Date.now() - heard)).catch(async () => expect(false, `match ${match} call ${round + 1}: game says "${said}", crowd says "${await crowd.innerText("#cue")}"`));
     const pips = await game.locator("#pips li.won, #pips li.lost").count();
     expect(pips === round + 1, `match ${match} call ${round + 1}: ${pips} calls counted, score ${before}`);
   }
   if (!interrupted) {
+    await phase("trap");
+    if (match % 8 === 0) { note("nobody posted guards before the clock ran out"); posted = null; } else {
+      const lane = (match % 3) + 1;
+      await game.waitForTimeout(400);
+      await game.keyboard.press(String(lane)); await game.keyboard.press(String((lane % 3) + 1));
+      posted = { lane, by: "The last player" };
+      await crowd.waitForFunction((n) => document.querySelector("#cue").textContent === `Lane ${n} is guarded!`, lane, { timeout: 1500 }).catch(() => expect(false, `match ${match}: crowd missed the guards`));
+    }
     await phase("result");
     const rating = Number(await game.innerText("#rating"));
     if (match === 25) { await game.evaluate((k) => localStorage.setItem(k, "{broken"), key()); expected = null; note("saved scores overwritten with garbage"); }
@@ -139,6 +162,7 @@ for (let match = 1; match <= Number(total); match++) {
       const name = String.fromCharCode(65 + (match % 26)) + "Q" + String.fromCharCode(65 + ((match * 7) % 26));
       await game.keyboard.type(name); await game.keyboard.press("Enter");
       await game.waitForFunction(() => document.querySelector("#saved").textContent !== "");
+      if (posted) posted.by = name;
       if (expected === null) expected = (await stored()).filter((row) => row !== `${name} ${rating}`).map((row) => ({ row, rating: Number(row.split(" ")[1]) }));
       expected = [...expected, { row: `${name} ${rating}`, rating }].sort((a, b) => b.rating - a.rating).slice(0, 10);
     }
@@ -164,7 +188,7 @@ for (let match = 1; match <= Number(total); match++) {
 delay.sort((a, b) => a - b);
 sync.sort((a, b) => a - b);
 const summary = {
-  matches: rows.length, minutes: rows.at(-1).minutes, problems, events, autoResetMs: resets,
+  matches: rows.length, minutes: rows.at(-1).minutes, problems, events, duels, autoResetMs: resets,
   tapToResponseMs: { calls: delay.length, middle: Math.round(delay[delay.length >> 1]), worst: Math.round(delay.at(-1)) },
   crowdAgreesMs: { calls: sync.length, middle: sync[sync.length >> 1], worst: sync.at(-1) },
 };

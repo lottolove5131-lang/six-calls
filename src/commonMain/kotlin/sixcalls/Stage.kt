@@ -5,8 +5,8 @@ import kotlin.math.pow
 import kotlin.math.sin
 
 /** Real time for one second of travel on the board. */
-const val STEP_MS = 200
-const val FIGHT_MS = 950
+const val STEP_MS = 100
+const val FIGHT_MS = 700
 
 /** Half the width of the gate, in seconds of travel. */
 const val GATE = 1.2

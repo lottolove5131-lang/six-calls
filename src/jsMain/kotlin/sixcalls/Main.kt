@@ -17,8 +17,9 @@ private const val HEARTBEAT_MS = 1_000
 private const val MISSES_BEFORE_RESET = 3
 private val BLOCKED = setOf("ASS", "FAG", "FUK", "FUC", "CUM", "KKK", "NIG", "TIT", "SEX")
 
+/** A tap this soon after the last fight was meant for the fight. */
+private const val TRAP_DEAF_MS = 350.0
 private const val DEMO_LINE = "Blue is you. The shorter rail arrives first. A tie goes to red."
-
 
 class Game(private val fixedSeed: Int?, private val idleMs: Double) {
     private val calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches
@@ -26,10 +27,14 @@ class Game(private val fixedSeed: Int?, private val idleMs: Double) {
     private var phase = Phase.ATTRACT
     private var elapsed = 0.0
     private var lastFrame = 0.0
-    private var session = newSession()
+    private var session = Session(newMatch())
     private var play: Play? = null
     private var shown: RoundRecord? = null
     private var judged = false
+
+    /** The match of whoever plays next. The player before them guards its last call. */
+    private var next = newMatch()
+    private var trapSet = false
     private val source = Random.nextInt(1, Int.MAX_VALUE).toString(36)
     private var lastSecond = 0
     private val panels = List(LANES) { LanePanel(it) { pick(it) } }
@@ -67,11 +72,11 @@ class Game(private val fixedSeed: Int?, private val idleMs: Double) {
         window.requestAnimationFrame(::frame)
     }
 
-    private fun newSession() = Session(generateMatch(fixedSeed ?: Random.nextInt(1, Int.MAX_VALUE)))
+    private fun newMatch() = generateMatch(fixedSeed ?: Random.nextInt(1, Int.MAX_VALUE))
 
     /** Opens on a scene with backup, so the waiting screen shows the whole idea. */
     private fun demoSession(): Session {
-        val match = newSession().match
+        val match = newMatch()
         return Session(match.copy(scenes = match.scenes.drop(1) + match.scenes.take(1)))
     }
 
@@ -83,13 +88,17 @@ class Game(private val fixedSeed: Int?, private val idleMs: Double) {
 
     /** Tells the crowd's window where the match is. Repeated every second, so a window that opens late catches up. */
     private fun publish() {
-        val feed = if (phase == Phase.ATTRACT) Feed(source, phase, 0) else {
-            Feed(source, phase, elapsed.toInt(), session.match.seed, play, session.records.map { LoggedCall(it.outcome.call, it.usedMs) })
+        val feed = when (phase) {
+            Phase.ATTRACT -> Feed(source, phase, 0, trap = next.trap)
+            Phase.TRAP -> Feed(source, phase, elapsed.toInt(), next.seed, trap = next.trap)
+            else -> Feed(source, phase, elapsed.toInt(), session.match.seed, play, session.records.map { LoggedCall(it.outcome.call, it.usedMs) }, session.match.trap)
         }
         Link.send(feed.encode())
     }
 
+    /** The next frame is booked first, so one bad frame cannot stop the booth. */
     private fun frame(now: Double) {
+        window.requestAnimationFrame(::frame)
         elapsed += (now - lastFrame).coerceIn(0.0, MAX_FRAME_MS)
         lastFrame = now
         when (phase) {
@@ -101,19 +110,19 @@ class Game(private val fixedSeed: Int?, private val idleMs: Double) {
             Phase.DECIDE -> runClock()
             Phase.RESOLVE -> {
                 animate(elapsed)
-                if (elapsed >= resolveMs(shown!!.outcome)) when {
-                    session.state.finished -> finish()
+                if (elapsed >= resolveMs(shown!!)) when {
                     abandoned() -> attract()
+                    session.state.finished -> askForTrap()
                     else -> startRound()
                 }
             }
+            Phase.TRAP -> if (trapSet) { if (elapsed >= TRAP_READ_MS) finish() } else countDown(TRAP_MS) { postTrap(null) }
             Phase.RESULT -> {
                 val left = ceil((idleMs - elapsed) / 1000).toInt()
                 el("idle").textContent = "Next player in ${left}s. Touch anywhere to stay."
                 if (elapsed >= idleMs) attract()
             }
         }
-        window.requestAnimationFrame(::frame)
     }
 
     private fun abandoned() = session.records.takeLast(MISSES_BEFORE_RESET).let { last -> last.size == MISSES_BEFORE_RESET && last.all { it.outcome.call == null } }
@@ -125,6 +134,7 @@ class Game(private val fixedSeed: Int?, private val idleMs: Double) {
         showTop()
         drawBoard()
         el("message").textContent = DEMO_LINE
+        el("dare").textContent = next.trap?.let { "${it.ownerTitle} has posted $TRAP_GUARDS guards on your last call." } ?: ""
         publish()
     }
 
@@ -134,7 +144,7 @@ class Game(private val fixedSeed: Int?, private val idleMs: Double) {
             elapsed = 0.0
         } else if (shown != null) {
             animate(elapsed)
-            if (elapsed >= resolveMs(shown!!.outcome)) {
+            if (elapsed >= resolveMs(shown!!)) {
                 if (session.state.finished) session = demoSession()
                 shown = null
                 elapsed = 0.0
@@ -146,7 +156,7 @@ class Game(private val fixedSeed: Int?, private val idleMs: Double) {
 
     private fun begin() {
         if (phase != Phase.ATTRACT && phase != Phase.RESULT) return
-        session = newSession()
+        session = Session(next)
         shown = null
         play = null
         initials.fill(0)
@@ -173,8 +183,9 @@ class Game(private val fixedSeed: Int?, private val idleMs: Double) {
         val state = session.state
         return when {
             state.round == 0 -> "Tap a lane where your 5 beats their guards. Ties go to red."
-            state.round == 1 -> "Red backup is on its way. It counts if it gets there first, or with you."
+            state.round == 1 -> "Backup counts if it arrives first or with you." + if (state.alert != null) " Red adds 1 guard where you just were." else ""
             state.round == 2 -> "Plays below work once each. Tap one, then a lane."
+            state.isDuel -> "Last call. ${state.trap!!.ownerTitle} posted $TRAP_GUARDS guards in lane ${state.trap.lane + 1}."
             state.round == ROUNDS - 1 && state.plays.isNotEmpty() -> "Last call. Unused plays are worth nothing."
             state.round == ROUNDS - 1 -> "Last call."
             state.round == ROUNDS - 2 -> "From here on, one second decides it. Check the times."
@@ -183,8 +194,9 @@ class Game(private val fixedSeed: Int?, private val idleMs: Double) {
         }
     }
 
-    private fun runClock() {
-        val limit = clockMs(session.state.round)
+    private fun runClock() = clockMs(session.state.round).let { limit -> countDown(limit) { commit(null, limit) } }
+
+    private fun countDown(limit: Int, over: () -> Unit) {
         val left = (limit - elapsed).coerceAtLeast(0.0)
         val second = ceil(left / 1000).toInt()
         if (second != lastSecond && second in 1..3) Sound.tick()
@@ -192,7 +204,39 @@ class Game(private val fixedSeed: Int?, private val idleMs: Double) {
         el("clockfill").style.transform = "scaleX(${left / limit})"
         el("clocknum").textContent = "$second"
         el("clock").classList.toggle("late", second <= 3)
-        if (left <= 0.0) commit(null, limit)
+        if (left <= 0.0) over()
+    }
+
+    /** The seventh tap. The player changes sides and guards the next player's last call. */
+    private fun askForTrap() {
+        next = newMatch()
+        trapSet = false
+        shown = null
+        play = null
+        enter(Phase.TRAP)
+        el("message").textContent = "This is their last call. Post $TRAP_GUARDS red guards in the lane they will want."
+        drawTrap()
+        publish()
+    }
+
+    private fun postTrap(lane: Int?) {
+        next = next.guardedBy(lane?.let { Trap(it) })
+        trapSet = true
+        elapsed = 0.0
+        drawTrap()
+        panels.forEachIndexed { at, panel -> panel.mark(if (at == lane) "chosen" else "off") }
+        el("message").textContent = trapVerdict(next.scenes.last(), lane)
+        if (lane != null) Sound.trap()
+        buzz(20)
+        publish()
+    }
+
+    private fun drawTrap() {
+        val trap = next.trap
+        val state = MatchState(round = ROUNDS - 1, alert = trap?.lane, trap = trap)
+        panels.forEachIndexed { lane, panel ->
+            panel.show(viewLane(state, next.scenes.last(), lane, null), false, wide.matches, "Them", "$TRAP_GUARDS yours")
+        }
     }
 
     private fun toggle(option: Play) {
@@ -206,6 +250,7 @@ class Game(private val fixedSeed: Int?, private val idleMs: Double) {
         when (phase) {
             Phase.ATTRACT -> begin()
             Phase.DECIDE -> commit(Call(lane, play), elapsed.toInt())
+            Phase.TRAP -> if (!trapSet && elapsed >= TRAP_DEAF_MS) postTrap(lane)
             else -> Unit
         }
     }
@@ -217,10 +262,10 @@ class Game(private val fixedSeed: Int?, private val idleMs: Double) {
         if (phase == Phase.DECIDE) enter(Phase.RESOLVE)
         if (call?.play != null) panels.forEachIndexed { lane, panel ->
             val used = call.play.takeIf { lane == call.lane }
-            panel.show(viewLane(record.state, record.scene, lane, used), used == Play.DOUBLE, wide.matches)
+            panel.show(viewLane(record.state, record.scene, lane, used), used == Play.DOUBLE, wide.matches, posted = posted(record.state))
         }
         panels.forEachIndexed { lane, panel -> panel.mark(if (lane == call?.lane) "chosen" else "off") }
-        el("message").textContent = if (call == null) "${headline(record)} ${explain(record.outcome)}" else "Lane ${call.lane + 1}, go!"
+        el("message").textContent = if (call == null) "${headline(record)} ${explain(record)}" else "Lane ${call.lane + 1}, go!"
         if (phase != Phase.RESOLVE) return
         if (call == null) Sound.held() else Sound.go()
         if (call == null) {
@@ -242,11 +287,12 @@ class Game(private val fixedSeed: Int?, private val idleMs: Double) {
         judged = true
         panels[call.lane].settle(record.outcome)
         reveal(record)
-        el("message").textContent = "${headline(record)} ${explain(record.outcome)}"
+        el("message").textContent = "${headline(record)} ${explain(record)}"
         if (phase == Phase.RESOLVE) {
             if (record.outcome.taken) Sound.taken() else Sound.held()
             buzz(if (record.outcome.taken) 40 else 120)
             drawStatus()
+            if (stoppedByTrap(record)) Store.creditStop(record.state.trap!!.by)
         }
     }
 
@@ -263,13 +309,15 @@ class Game(private val fixedSeed: Int?, private val idleMs: Double) {
     private fun drawBoard() {
         val state = session.state
         panels.forEachIndexed { lane, panel ->
-            panel.show(viewLane(state, session.scene, lane, play), play == Play.DOUBLE, wide.matches)
+            panel.show(viewLane(state, session.scene, lane, play), play == Play.DOUBLE, wide.matches, posted = posted(state))
         }
         playButtons.forEach { (option, button) ->
             button.disabled = option !in state.plays
             button.setAttribute("aria-pressed", "${play == option}")
         }
     }
+
+    private fun posted(state: MatchState) = if (state.isDuel) "$TRAP_GUARDS by ${state.trap!!.by.ifEmpty { "rival" }}" else NEW_GUARD
 
     private fun drawStatus() {
         el("score").textContent = "${session.state.points}"
@@ -327,6 +375,7 @@ class Game(private val fixedSeed: Int?, private val idleMs: Double) {
         }
         val entry = Entry(name, session.report().rating, Date.now())
         Store.add(entry)
+        next = next.guardedBy(next.trap?.copy(by = name))
         el("entry").classList.remove("open")
         el("saved").textContent = "$name is number ${Store.today().indexOf(entry) + 1} today."
         showTop(entry)
@@ -379,6 +428,11 @@ class Game(private val fixedSeed: Int?, private val idleMs: Double) {
                 "q" -> toggle(Play.SPRINT)
                 "w" -> toggle(Play.FEINT)
                 "e" -> toggle(Play.DOUBLE)
+            }
+            Phase.TRAP -> when (pressed) {
+                "1", "2", "3" -> pick(pressed.toInt() - 1)
+                "arrowleft", "arrowup" -> moveFocus(-1)
+                "arrowright", "arrowdown" -> moveFocus(1)
             }
             Phase.RESULT -> {
                 elapsed = 0.0

@@ -43,6 +43,13 @@ main { position: relative; min-height: 0; min-width: 0; display: flex; flex-dire
 main > * { flex: none; }
 .intro h1 { font-size: 34px; }
 .intro p { margin-top: 4px; }
+.dare { color: var(--them); font-family: var(--cond); font-weight: 700; }
+.dare:empty { display: none; }
+.standings .dare { color: var(--play); }
+.turncoat { display: none; background: var(--them); color: #fff; border-radius: 8px; padding: 8px 14px 10px; font-size: 34px; }
+[data-phase="trap"] { --steel: #EFD3CD; }
+[data-phase="trap"] .turncoat { display: block; }
+[data-phase="trap"] .plays { display: none; }
 .side { display: none; }
 
 .clock { height: 26px; border-radius: 6px; background: #fff; position: relative; overflow: hidden; }
@@ -71,7 +78,7 @@ main > * { flex: none; }
 .lane.held .gate { fill: #EDB5AC; }
 .lane.chosen { border-color: var(--ink); animation: punch .22s ease-out; }
 @keyframes punch { 30% { transform: scale(1.025); background: var(--play); } }
-[data-phase="decide"] .lane:active, .play:not(:disabled):active { transform: scale(.98); }
+:is([data-phase="decide"], [data-phase="trap"]) .lane:active, .play:not(:disabled):active { transform: scale(.98); }
 .lane.off { opacity: .35; }
 .lane.off.open { opacity: .8; border-color: var(--us); }
 .lane.open .prize { fill: var(--us); }
@@ -134,7 +141,10 @@ body:not([data-phase="attract"]) .intro { display: none; }
 .idle { margin-top: 10px; min-height: 1.4em; color: var(--ink-soft); }
 
 .top { display: grid; gap: 4px; }
-.top li { display: grid; grid-template-columns: 1.6em 1fr auto; gap: 8px; background: var(--board); border-radius: 6px; padding: 6px 10px; font: 700 24px/1.1 var(--cond); font-variant-numeric: tabular-nums; }
+.top li { display: grid; grid-template-columns: 1.6em 1fr auto auto; gap: 8px; background: var(--board); border-radius: 6px; padding: 6px 10px; font: 700 24px/1.1 var(--cond); font-variant-numeric: tabular-nums; }
+.top small { order: 1; font-size: .7em; align-self: center; color: var(--them); }
+.top small:empty { display: none; }
+.top li span:last-of-type { order: 2; grid-column: 4; }
 .top li.fresh { background: var(--play); }
 .top .none { display: block; font-weight: 600; font-size: 20px; }
 
@@ -192,6 +202,7 @@ body:not([data-phase="attract"]) .intro { display: none; }
   main { padding: 2.4vh 2vw; gap: 1.6vh; }
   .intro h1 { font-size: clamp(40px, 7vh, 84px); }
   .intro p { font-size: clamp(18px, 2.8vh, 32px); }
+  .turncoat { font-size: clamp(36px, 6.4vh, 76px); }
   .clock { height: 4vh; }
   #clocknum { font-size: 3vh; line-height: 4vh; }
   .lanes { gap: 1.2vw; }

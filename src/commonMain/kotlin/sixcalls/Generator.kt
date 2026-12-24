@@ -21,7 +21,13 @@ class Dice(seed: Int) {
     }
 }
 
-data class Match(val seed: Int, val scenes: List<Scene>, val perfect: Int)
+data class Match(val seed: Int, val scenes: List<Scene>, val perfect: Int, val trap: Trap? = null) {
+    /** The same boards with the last call guarded by the player before. The best possible score moves with it. */
+    fun guardedBy(trap: Trap?) = copy(trap = trap, perfect = Solver(scenes, trap).perfect)
+}
+
+/** Nobody before you, or two guards in any of the lanes. */
+val possibleTraps: List<Trap?> = listOf(null) + List(LANES) { Trap(it) }
 
 /** Upper limits, as a percentage of perfect, for how well each habit may score. */
 val HABIT_LIMITS = mapOf(
@@ -35,11 +41,14 @@ fun generateMatch(seed: Int): Match {
     val dice = Dice(seed)
     repeat(20_000) {
         val scenes = List(ROUNDS) { round -> generateScene(dice, round) }
-        val perfect = Solver(scenes).perfect
-        val fair = HABIT_LIMITS.all { (habit, limit) -> playOut(scenes, habit.choose) * 100 <= perfect * limit }
-        if (fair) return Match(seed, scenes, perfect)
+        if (possibleTraps.all { isFair(scenes, it) }) return Match(seed, scenes, Solver(scenes).perfect)
     }
     error("No fair match for seed $seed")
+}
+
+private fun isFair(scenes: List<Scene>, trap: Trap?): Boolean {
+    val perfect = Solver(scenes, trap).perfect
+    return HABIT_LIMITS.all { (habit, limit) -> playOut(scenes, trap, habit.choose) * 100 <= perfect * limit }
 }
 
 const val LONGEST_TRAVEL = 6
@@ -52,7 +61,7 @@ private fun generateScene(dice: Dice, round: Int): Scene {
     while (true) {
         val values = dice.shuffle(listOf(100, 200, 300))
         val scene = Scene(values.map { generateLane(dice, it, round) })
-        if (alwaysPlayable(scene, round) && (if (honest) looksRightAndIs(scene, round) else fitsTheCurve(scene, round))) return scene
+        if (alwaysPlayable(scene, round) && (round < ROUNDS - 1 || trapIsAChoice(scene)) && (if (honest) looksRightAndIs(scene, round) else fitsTheCurve(scene, round))) return scene
     }
 }
 
@@ -67,11 +76,26 @@ private fun generateLane(dice: Dice, value: Int, round: Int): Lane {
 /** Every lane the rivals could be expecting you in when this round starts. */
 fun possibleAlerts(round: Int): List<Int?> = if (round == 0) listOf(null) else listOf(null, 0, 1, 2)
 
+/** Every way the extra guards can stand when this round starts, including the ones a player posted. */
+fun possibleStates(round: Int): List<MatchState> =
+    possibleAlerts(round).map { MatchState(round = round, alert = it) } +
+        if (round == ROUNDS - 1) possibleTraps.filterNotNull().map { MatchState(round = round, alert = it.lane, trap = it) } else emptyList()
+
 /** However the match has gone so far, at least one lane can be taken without a play. */
-fun alwaysPlayable(scene: Scene, round: Int): Boolean = possibleAlerts(round).all { alert ->
-    val state = MatchState(round = round, alert = alert)
+fun alwaysPlayable(scene: Scene, round: Int): Boolean = possibleStates(round).all { state ->
     (0 until LANES).any { resolve(state, scene, Call(it)).taken }
 }
+
+private fun mostPoints(state: MatchState, scene: Scene) = resolve(state, scene, Call(bestLane(state, scene))).points
+
+/** Points that two guards in [lane] take away from the best call the next player can make without a play. */
+fun trapCost(scene: Scene, lane: Int): Int {
+    val last = MatchState(round = ROUNDS - 1)
+    return mostPoints(last, scene) - mostPoints(last.copy(alert = lane, trap = Trap(lane)), scene)
+}
+
+/** One lane hurts the next player and another does not, so where the guards go is a real decision. */
+fun trapIsAChoice(scene: Scene): Boolean = (0 until LANES).map { trapCost(scene, it) }.let { it.max() > 0 && it.min() == 0 }
 
 /** The lane a first-time player reaches for: the one that looks emptiest right now. */
 fun emptiestLane(state: MatchState, scene: Scene): Int =

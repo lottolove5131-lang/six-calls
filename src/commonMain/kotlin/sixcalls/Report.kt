@@ -1,22 +1,30 @@
 package sixcalls
 
 private val CLOCKS_MS = listOf(15_000, 12_000, 10_000, 9_000, 8_000, 8_000)
-const val READ_MS = 1_500
+const val READ_MS = 900
+
+/** The last fight stays a little longer: it settles the match and the guards the previous player posted. */
+const val LAST_READ_MS = 900
+
+/** Time to post guards against the next player, then time to see what they did. */
+const val TRAP_MS = 8_000
+const val TRAP_READ_MS = 1_600
 const val COUNT_IN_MS = 3_000
 
 fun clockMs(round: Int) = CLOCKS_MS[round]
 
 /** The fight, then time to read the result. Short roads are over sooner. */
-fun resolveMs(outcome: Outcome) = (outcome.view?.let(::settledMs) ?: 0) + READ_MS
+fun resolveMs(record: RoundRecord) =
+    (record.outcome.view?.let(::settledMs) ?: 0) + READ_MS + if (record.state.round == ROUNDS - 1) LAST_READ_MS else 0
 
-val LONGEST_MATCH_MS = COUNT_IN_MS + (0 until ROUNDS).sumOf { clockMs(it) + LONGEST_TRAVEL * STEP_MS + FIGHT_MS + READ_MS }
+val LONGEST_MATCH_MS = COUNT_IN_MS + (0 until ROUNDS).sumOf { clockMs(it) + LONGEST_TRAVEL * STEP_MS + FIGHT_MS + READ_MS } + LAST_READ_MS + TRAP_MS + TRAP_READ_MS
 
 data class RoundRecord(val state: MatchState, val scene: Scene, val outcome: Outcome, val usedMs: Int)
 
 /** One player's match. Holds no timers, so the same calls always give the same result. */
 class Session(val match: Match) {
-    val solver = Solver(match.scenes)
-    var state = MatchState()
+    val solver = Solver(match.scenes, match.trap)
+    var state = MatchState(trap = match.trap)
         private set
     private val log = mutableListOf<RoundRecord>()
     val records: List<RoundRecord> get() = log
@@ -83,7 +91,7 @@ fun coachStyle(points: Int, perfect: Int, records: List<RoundRecord>): CoachStyl
     val prizes = called.map { it.scene.lanes[it.outcome.call!!.lane].value }
     val big = prizes.count { it == 300 }
     val small = prizes.count { it == 100 }
-    val repeats = called.count { it.state.alert == it.outcome.call!!.lane }
+    val repeats = called.count { !it.state.isDuel && it.state.alert == it.outcome.call!!.lane }
     val playsUsed = called.count { it.outcome.call!!.play != null }
     val doubled = called.any { it.outcome.taken && it.outcome.call!!.play == Play.DOUBLE }
     val average = if (called.isEmpty()) 0 else called.sumOf { it.usedMs } / called.size

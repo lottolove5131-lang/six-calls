@@ -7,8 +7,7 @@ class StageTest {
     private val records by lazy {
         matches.take(60).flatMap { match ->
             match.scenes.flatMapIndexed { round, scene ->
-                possibleAlerts(round).flatMap { alert ->
-                    val state = MatchState(round = round, alert = alert)
+                possibleStates(round).flatMap { state ->
                     legalCalls(state).map { RoundRecord(state, scene, resolve(state, scene, it), 0) }
                 }
             }
@@ -31,7 +30,7 @@ class StageTest {
         for (record in records.filterIndexed { index, _ -> index % 37 == 0 }) {
             val view = record.outcome.view!!
             var before = stage(record.outcome, 0.0)
-            for (ms in 10..resolveMs(record.outcome) step 10) {
+            for (ms in 10..resolveMs(record) step 10) {
                 val now = stage(record.outcome, ms.toDouble())
                 now.fighters.zip(before.fighters).forEach { (a, b) ->
                     assertTrue(a.x.isFinite() && a.y.isFinite() && a.fall in 0.0..1.0)
@@ -51,7 +50,7 @@ class StageTest {
 
     @Test fun lateBackupStopsOutsideTheGate() {
         for (record in records.filter { it.outcome.view!!.run { backup > 0 && !backupInTime } }.take(200)) {
-            val shot = stage(record.outcome, resolveMs(record.outcome).toDouble())
+            val shot = stage(record.outcome, resolveMs(record).toDouble())
             assertTrue(shot.fighters.takeLast(record.outcome.view!!.backup).all { it.x > GATE })
         }
     }

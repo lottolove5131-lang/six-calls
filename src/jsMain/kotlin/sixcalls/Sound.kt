@@ -16,6 +16,7 @@ object Sound {
     fun tick() = notes(0.06, 880.0)
     fun go() = notes(0.09, 330.0, 440.0)
     fun taken() = notes(0.12, 523.0, 659.0, 784.0)
+    fun trap() = notes(0.1, 294.0, 233.0, 294.0)
     fun held() = notes(0.16, 220.0, 165.0)
 
     private fun notes(length: Double, vararg pitches: Double) {

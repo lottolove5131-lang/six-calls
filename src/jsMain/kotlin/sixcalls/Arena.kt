@@ -4,6 +4,7 @@ import kotlinx.browser.window
 import org.w3c.dom.CanvasRenderingContext2D
 import org.w3c.dom.CanvasTextAlign
 import org.w3c.dom.CENTER
+import org.w3c.dom.START
 import org.w3c.dom.HTMLCanvasElement
 import kotlin.math.PI
 import kotlin.math.abs
@@ -24,7 +25,11 @@ private const val GOLD = "#FFC629"
 /** Seconds of travel that fit across a lane: six each way, the gate, and room for the squads. */
 private const val SPAN = 16.8
 
-class LaneScene(val view: LaneView, val doubled: Boolean)
+/** Pixels. Below this there is no room for the lane numbers. */
+private const val SMALLEST = 120
+
+/** [note] says who posted the extra guards. */
+class LaneScene(val view: LaneView, val doubled: Boolean, val note: String = "")
 
 /** Draws the three lanes for the crowd. Every picture depends only on its arguments, never on the frame before. */
 class Arena(private val canvas: HTMLCanvasElement, private val calm: Boolean) {
@@ -33,27 +38,27 @@ class Arena(private val canvas: HTMLCanvasElement, private val calm: Boolean) {
     private var height = 0.0
 
     fun waiting(lanes: List<LaneScene>, ageMs: Double) {
-        prepare()
+        if (!prepare()) return
         rows(List(LANES) { 1.0 }) { lane, top, tall ->
             strip(top, tall)
             val view = lanes[lane].view
             val road = Road(top, tall, 1.0)
             ground(road, view, 0.0)
-            labels(road, view)
-            val newcomer = if (view.expected) SQUAD + view.guards - 1 else -1
+            labels(road, view, lanes[lane].note)
+            val newcomers = SQUAD + view.guards - view.extra until SQUAD + view.guards
             waiting(view).forEachIndexed { index, fighter ->
-                val walk = if (index == newcomer && !calm) 1.6 * (1 - ease(ageMs / 900)) else 0.0
-                pawn(road, fighter.copy(x = fighter.x + walk), if (walk > 0) ageMs else 0.0, index == newcomer)
+                val walk = if (index in newcomers && !calm) 1.6 * (1 - ease(ageMs / 900)) else 0.0
+                pawn(road, fighter.copy(x = fighter.x + walk), if (walk > 0) ageMs else 0.0, index in newcomers)
             }
             plate(lanes[lane], lane, top, tall)
         }
     }
 
     fun fighting(lanes: List<LaneScene>, record: RoundRecord, ageMs: Double) {
-        prepare()
+        if (!prepare()) return
         val chosen = record.outcome.call?.lane
         val payoffs = lanePayoffs(record)
-        val focus = if (chosen == null) 0.0 else if (calm) 1.0 else ease(ageMs / 350)
+        val focus = if (chosen == null) 0.0 else if (calm) 1.0 else ease(ageMs / 220)
         rows(List(LANES) { if (it == chosen) 1 + 1.7 * focus else 1 - 0.45 * focus }) { lane, top, tall ->
             if (lane == chosen) fight(lanes[lane], lane, record, ageMs, top, tall) else {
                 pen.globalAlpha = 1 - 0.68 * (if (chosen == null) 1.0 else focus)
@@ -84,7 +89,7 @@ class Arena(private val canvas: HTMLCanvasElement, private val calm: Boolean) {
             pen.translate(sin(ageMs / 17) * power * (1 - shot.fight), cos(ageMs / 23) * power * 0.6 * (1 - shot.fight))
         }
         strip(top, tall, wash, settled)
-        val road = Road(top, tall, if (calm) (if (ms > 0) 1.45 else 1.0) else 1 + 0.75 * ease((ms - begins + 500) / 700))
+        val road = Road(top, tall, if (calm) (if (ms > 0) 1.45 else 1.0) else 1 + 0.75 * ease((ms - begins + 300) / 420))
         ground(road, view, shot.flag)
         if (moment == Moment.SWEEP && !calm) shockwave(road, shot.fight)
         if (moment == Moment.AMBUSHED) {
@@ -118,10 +123,12 @@ class Arena(private val canvas: HTMLCanvasElement, private val calm: Boolean) {
 
     private val labelWidth get() = max(90.0, width * 0.085)
 
-    private fun prepare() {
+    /** False while the window is too small to draw in, as when it is being minimized or moved to another monitor. */
+    private fun prepare(): Boolean {
         val ratio = min(window.devicePixelRatio, 2.0)
         val wide = canvas.clientWidth
         val high = canvas.clientHeight
+        if (wide < SMALLEST || high < SMALLEST) return false
         if (canvas.width != (wide * ratio).toInt() || canvas.height != (high * ratio).toInt()) {
             canvas.width = (wide * ratio).toInt()
             canvas.height = (high * ratio).toInt()
@@ -132,6 +139,7 @@ class Arena(private val canvas: HTMLCanvasElement, private val calm: Boolean) {
         pen.clearRect(0.0, 0.0, width, height)
         pen.globalAlpha = 1.0
         pen.lineCap = js("'round'")
+        return true
     }
 
     private fun rows(weights: List<Double>, draw: (lane: Int, top: Double, tall: Double) -> Unit) {
@@ -220,12 +228,14 @@ class Arena(private val canvas: HTMLCanvasElement, private val calm: Boolean) {
         pen.fill()
     }
 
-    private fun labels(road: Road, view: LaneView) {
+    private fun labels(road: Road, view: LaneView, note: String) {
         val size = min(44.0, road.tall * 0.2)
         val y = road.middle - size * 0.55
         text("${view.travel}s", road.x(-GATE - (view.travel - 0.35) / 2.0), y, size, BLUE)
         if (view.backup > 0) text("${view.backupTime}s", road.x(GATE + view.backupTime / 2.0), y, size, RED)
-        if (view.expected) text("+1: they expect you here", road.x(0.0), road.top + size * 0.68, size * 0.64, RED)
+        if (!view.expected) return
+        val clear = if (view.backup == 0 || view.backupTime > 3) GATE + 0.15 else GATE + view.backupTime + 1.3
+        text(note, road.x(clear), road.top + size * 0.9, size * 0.7, RED, CanvasTextAlign.START)
     }
 
     /** Blue players have round heads and point right. Red players are square and carry a shield. */
@@ -316,12 +326,12 @@ class Arena(private val canvas: HTMLCanvasElement, private val calm: Boolean) {
     }
 
     private fun confetti(road: Road, fight: Double, sinceFight: Double, pieces: Int) {
-        val seconds = sinceFight / 1000 - 0.85
-        if (fight < 0.75 || seconds !in 0.0..1.6) return
+        val seconds = sinceFight / 1000 - FIGHT_MS * 0.0009
+        if (fight < 0.75 || seconds !in 0.0..1.1) return
         for (index in 0 until pieces) {
             val angle = -PI * (0.12 + 0.76 * scatter(index, 1))
             val speed = road.tall * (0.7 + 1.1 * scatter(index, 2))
-            tinted(1 - seconds / 1.6) {
+            tinted(1 - seconds / 1.1) {
                 pen.fillStyle = if (index % 2 == 0) GOLD else BLUE
                 pen.fillRect(road.x(0.0) + cos(angle) * speed * seconds * 1.7, road.middle + sin(angle) * speed * seconds + road.tall * 0.8 * seconds * seconds, 11.0, 7.0)
             }
@@ -353,9 +363,9 @@ class Arena(private val canvas: HTMLCanvasElement, private val calm: Boolean) {
         pen.asDynamic().roundRect(x, y, wide, high, radius)
     }
 
-    private fun text(value: String, x: Double, y: Double, size: Double, color: String) {
+    private fun text(value: String, x: Double, y: Double, size: Double, color: String, align: CanvasTextAlign = CanvasTextAlign.CENTER) {
         pen.font = "700 ${size}px 'Barlow Condensed', 'Arial Narrow', sans-serif"
-        pen.textAlign = CanvasTextAlign.CENTER
+        pen.textAlign = align
         pen.fillStyle = color
         pen.fillText(value, x, y)
     }

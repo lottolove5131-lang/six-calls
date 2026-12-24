@@ -4,7 +4,8 @@ import kotlinx.browser.localStorage
 import kotlinx.browser.window
 import kotlin.js.Date
 
-data class Entry(val name: String, val rating: Int, val at: Double)
+/** [stops] counts the next players this one stopped with posted guards. */
+data class Entry(val name: String, val rating: Int, val at: Double, val stops: Int = 0)
 
 /** Connects windows of the same browser. No server and no network. */
 object Link {
@@ -46,6 +47,13 @@ object Store {
 
     fun add(entry: Entry) = write((today() + entry).sortedWith(ORDER).take(SIZE))
 
+    /** The newest score under these initials gets the credit. */
+    fun creditStop(name: String) {
+        val rows = today()
+        val newest = rows.filter { it.name == name }.maxByOrNull { it.at } ?: return
+        write(rows.map { if (it == newest) it.copy(stops = it.stops + 1) else it })
+    }
+
     fun clear() = write(emptyList())
 
     private val ORDER = compareByDescending<Entry> { it.rating }.thenBy { it.at }
@@ -56,7 +64,8 @@ object Store {
         val name = (row?.name as? String)?.takeIf { it.length == 3 } ?: return null
         val rating = (row.rating as? Number)?.toInt()?.takeIf { it in 1..1000 } ?: return null
         val at = (row.at as? Number)?.toDouble() ?: return null
-        return Entry(name, rating, at)
+        val stops = (row.stops as? Number)?.toInt()?.coerceAtLeast(0) ?: 0
+        return Entry(name, rating, at, stops)
     }
 
     private fun write(entries: List<Entry>) {
@@ -67,6 +76,7 @@ object Store {
                 row.name = entry.name
                 row.rating = entry.rating
                 row.at = entry.at
+                row.stops = entry.stops
                 row
             }
             localStorage.setItem(key(), JSON.stringify(rows.toTypedArray()))
