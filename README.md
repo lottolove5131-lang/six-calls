@@ -2,7 +2,7 @@
 
 **In Six Calls your last tap is against the next person in line: after six quick decisions of your own, you work out where they will go and post two guards there.**
 
-Play it now: <https://lottolove5131-lang.github.io/six-calls/> · Crowd screen: <https://lottolove5131-lang.github.io/six-calls/?view=board> (open both in the same browser)
+Play it now: <https://lottolove5131-lang.github.io/six-calls/> · Crowd screen: <https://lottolove5131-lang.github.io/six-calls/?view=board> (open both in the same browser) · [Demo video, 1 min 42 s](https://youtu.be/YnAILn40eH0)
 
 It is a 90-second shotcalling game for an event booth. Send your squad of 5 to the lane where it will outnumber the rivals on arrival. A second monitor shows the queue the same call as a fight, and it all runs on one computer with no network.
 
