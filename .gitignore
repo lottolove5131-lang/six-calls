@@ -1,0 +1,9 @@
+.gradle/
+build
+.kotlin/
+node_modules/
+.idea/workspace.xml
+.idea/shelf/
+.idea/caches/
+.idea/httpRequests/
+local.properties
