@@ -15,7 +15,14 @@ fun main(args: Array<String>) {
     }
     val dice = Dice(7)
     val random = generated.map { match ->
-        playOut(match.scenes) { state, _ -> legalCalls(state).let { it[dice.next(0, it.lastIndex)] } } * 100.0 / match.perfect
+        playOut(match.scenes) { state, _ ->
+            legalCalls(state).let {
+                it[dice.next(
+                    0,
+                    it.lastIndex
+                )]
+            }
+        } * 100.0 / match.perfect
     }
     println("  %-28s %5.1f%%".format("Random taps", random.average()))
     println("How often each way of reading the board finds the best lane, call by call:")
@@ -26,9 +33,17 @@ fun main(args: Array<String>) {
     printTraps("The emptiest lane", generated) { scene -> emptiestLane(MatchState(round = ROUNDS - 1), scene) }
     printTraps("The lane you would call", generated) { scene -> bestLane(MatchState(round = ROUNDS - 1), scene) }
     printTraps("Any lane at random", generated) { dice.next(0, LANES - 1) }
-    val costs = generated.groupingBy { match -> (0 until LANES).maxOf { trapCost(match.scenes.last(), it) } }.eachCount().toSortedMap()
+    println("How often well-placed guards earn a stop, by how the next player makes the last call:")
+    printStops("Reads the board", generated) { state, scene -> bestLane(state, scene) }
+    printStops("Always the 300 lane", generated) { _, scene -> (0 until LANES).maxBy { scene.lanes[it].value } }
+    printStops("Taps at random", generated) { _, _ -> dice.next(0, LANES - 1) }
+    val costs =
+        generated.groupingBy { match -> (0 until LANES).maxOf { trapCost(match.scenes.last(), it) } }.eachCount()
+            .toSortedMap()
     println("  Points the best placement takes away: " + costs.entries.joinToString { (cost, count) -> "$cost in ${count * 100 / matches}%" })
-    val guards = generated.groupingBy { match -> match.scenes.last().let { it.lanes[bestLane(MatchState(round = ROUNDS - 1), it)].guards } }.eachCount().toSortedMap()
+    val guards = generated.groupingBy { match ->
+        match.scenes.last().let { it.lanes[bestLane(MatchState(round = ROUNDS - 1), it)].guards }
+    }.eachCount().toSortedMap()
     println("  Guards already in the best lane: " + guards.entries.joinToString { (size, count) -> "$size in ${count * 100 / matches}%" })
 }
 
@@ -38,6 +53,25 @@ private fun printTraps(label: String, generated: List<Match>, choose: (Scene) ->
         trapCost(scene, choose(scene)) == (0 until LANES).maxOf { trapCost(scene, it) }
     }
     println("  %-28s %5.1f%%".format(label, right * 100.0 / generated.size))
+}
+
+private fun printStops(label: String, generated: List<Match>, choose: (MatchState, Scene) -> Int) {
+    val records = generated.map { match ->
+        val scene = match.scenes.last()
+        val lane = bestLane(MatchState(round = ROUNDS - 1), scene)
+        val state = MatchState(round = ROUNDS - 1, alert = lane, trap = Trap(lane))
+        RoundRecord(state, scene, resolve(state, scene, Call(choose(state, scene))), 0)
+    }
+    val met = records.count(::stoppedByTrap) * 100.0 / records.size
+    val around = records.count { detourCost(it) > 0 } * 100.0 / records.size
+    println(
+        "  %-28s %5.1f%%  (ran into them %.1f%%, went around for less %.1f%%)".format(
+            label,
+            met + around,
+            met,
+            around
+        )
+    )
 }
 
 /** Counts every backup as if it always arrived. */

@@ -14,7 +14,8 @@ class StageTest {
         }
     }
 
-    @Test fun whoIsLeftStandingIsTheArithmetic() {
+    @Test
+    fun whoIsLeftStandingIsTheArithmetic() {
         for (record in records) {
             val outcome = record.outcome
             val view = outcome.view!!
@@ -26,7 +27,8 @@ class StageTest {
         }
     }
 
-    @Test fun nobodyJumpsBetweenFrames() {
+    @Test
+    fun nobodyJumpsBetweenFrames() {
         for (record in records.filterIndexed { index, _ -> index % 37 == 0 }) {
             val view = record.outcome.view!!
             var before = stage(record.outcome, 0.0)
@@ -41,21 +43,24 @@ class StageTest {
         }
     }
 
-    @Test fun fightsStartWhereTheCrowdLastSawThem() {
+    @Test
+    fun fightsStartWhereTheCrowdLastSawThem() {
         for (record in records.take(500)) {
             val view = record.outcome.view!!
             assertEquals(waiting(view).map { it.x }, stage(record.outcome, 0.0).fighters.map { it.x })
         }
     }
 
-    @Test fun lateBackupStopsOutsideTheGate() {
+    @Test
+    fun lateBackupStopsOutsideTheGate() {
         for (record in records.filter { it.outcome.view!!.run { backup > 0 && !backupInTime } }.take(200)) {
             val shot = stage(record.outcome, resolveMs(record).toDouble())
             assertTrue(shot.fighters.takeLast(record.outcome.view!!.backup).all { it.x > GATE })
         }
     }
 
-    @Test fun aPlayThatChangedNothingIsPointedOut() {
+    @Test
+    fun aPlayThatChangedNothingIsPointedOut() {
         for (record in records) {
             val call = record.outcome.call!!
             val without = resolve(record.state, record.scene, call.copy(play = null)).points
@@ -65,18 +70,26 @@ class StageTest {
         }
     }
 
-    @Test fun aWonFightCanStillBeTheWrongCall() {
+    @Test
+    fun aWonFightCanStillBeTheWrongCall() {
         val wrongWins = records.filter { it.outcome.taken && !isBestLane(it) }
         assertTrue(wrongWins.isNotEmpty())
         for (record in records) {
-            val best = (0 until LANES).maxOf { resolve(record.state, record.scene, Call(it, record.outcome.call!!.play)).points }
+            val best = (0 until LANES).maxOf {
+                resolve(
+                    record.state,
+                    record.scene,
+                    Call(it, record.outcome.call!!.play)
+                ).points
+            }
             assertEquals(record.outcome.points == best, isBestLane(record))
             assertTrue(best > 0)
             if (!isBestLane(record)) assertTrue("$best" in judgement(record))
         }
     }
 
-    @Test fun everyMomentHappensAndMatchesItsResult() {
+    @Test
+    fun everyMomentHappensAndMatchesItsResult() {
         val seen = records.groupBy(::momentOf)
         assertEquals(Moment.entries.toSet() - Moment.NO_CALL, seen.keys)
         val lost = setOf(Moment.AMBUSHED, Moment.DEAD_EVEN, Moment.OUTNUMBERED)

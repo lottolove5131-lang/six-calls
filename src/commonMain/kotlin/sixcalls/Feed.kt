@@ -23,7 +23,15 @@ data class Feed(
         val log = calls.joinToString(",") { (call, usedMs) ->
             if (call == null) "x:$usedMs" else "${call.lane}${call.play?.ordinal ?: "-"}:$usedMs"
         }
-        return listOf(VERSION, source, phase.name, ageMs, seed, play?.ordinal ?: "-", log, trap?.let { "${it.lane}${it.by}" } ?: "-").joinToString("|")
+        return listOf(
+            VERSION,
+            source,
+            phase.name,
+            ageMs,
+            seed,
+            play?.ordinal ?: "-",
+            log,
+            trap?.let { "${it.lane}${it.by}" } ?: "-").joinToString("|")
     }
 
     fun replay(): Session {
@@ -45,7 +53,8 @@ data class Feed(
                 ageMs = parts[3].toInt().also { require(it >= 0) },
                 seed = parts[4].toInt(),
                 play = play(parts[5]),
-                calls = if (parts[6].isEmpty()) emptyList() else parts[6].split(",").map(::loggedCall).also { require(it.size <= ROUNDS) },
+                calls = if (parts[6].isEmpty()) emptyList() else parts[6].split(",").map(::loggedCall)
+                    .also { require(it.size <= ROUNDS) },
                 trap = trap(parts[7]),
             )
         } catch (_: IllegalArgumentException) {
@@ -57,7 +66,10 @@ data class Feed(
         private fun trap(code: String): Trap? {
             if (code == "-") return null
             require(code.isNotEmpty() && code[0] in '0' until '0' + LANES)
-            return Trap(code[0] - '0', code.drop(1).also { name -> require(name.isEmpty() || (name.length == 3 && name.all { it in 'A'..'Z' })) })
+            return Trap(
+                code[0] - '0',
+                code.drop(1)
+                    .also { name -> require(name.isEmpty() || (name.length == 3 && name.all { it in 'A'..'Z' })) })
         }
 
         private fun loggedCall(code: String): LoggedCall {

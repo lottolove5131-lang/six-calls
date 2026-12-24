@@ -17,15 +17,29 @@ private const val THEM = "#C8321F"
 private class Spot(val x: Double, val y: Double)
 
 /** Where things sit on a lane. Tall lanes run bottom to top, wide lanes run left to right. */
-private class Layout(val viewBox: String, val step: Double, val gate: List<Double>, val prize: Spot, val guards: Spot, val wide: Boolean) {
+private class Layout(
+    val viewBox: String,
+    val step: Double,
+    val gate: List<Double>,
+    val prize: Spot,
+    val guards: Spot,
+    val wide: Boolean
+) {
     fun us(seconds: Double) =
-        if (wide) Spot(gate[0] - RING - 2 - seconds * step, guards.y) else Spot(guards.x, gate[1] + gate[3] + RING + 2 + seconds * step)
+        if (wide) Spot(gate[0] - RING - 2 - seconds * step, guards.y) else Spot(
+            guards.x,
+            gate[1] + gate[3] + RING + 2 + seconds * step
+        )
 
     fun backup(seconds: Double) =
-        if (wide) Spot(gate[0] + gate[2] + RING + 2 + seconds * step, guards.y) else Spot(guards.x, gate[1] - RING - 2 - seconds * step)
+        if (wide) Spot(gate[0] + gate[2] + RING + 2 + seconds * step, guards.y) else Spot(
+            guards.x,
+            gate[1] - RING - 2 - seconds * step
+        )
 
     /** From the edge of the gate to its middle, as the squad pushes in. */
-    fun push(progress: Double) = us(0.0).let { Spot(it.x + (guards.x - it.x) * progress, it.y + (guards.y - it.y) * progress) }
+    fun push(progress: Double) =
+        us(0.0).let { Spot(it.x + (guards.x - it.x) * progress, it.y + (guards.y - it.y) * progress) }
 
     val sum = if (wide) Spot(prize.x, prize.y + 20) else Spot(guards.x + 29, guards.y + 6)
 
@@ -33,8 +47,10 @@ private class Layout(val viewBox: String, val step: Double, val gate: List<Doubl
     fun time(token: Spot) = if (wide) Spot(token.x, token.y - 31) else Spot(token.x + 31, token.y + 15)
 }
 
-private val TALL = Layout("0 0 120 520", 26.0, listOf(4.0, 212.0, 112.0, 92.0), Spot(60.0, 238.0), Spot(44.0, 273.0), false)
-private val WIDE = Layout("0 0 680 104", 33.5, listOf(262.0, 4.0, 156.0, 96.0), Spot(303.0, 63.0), Spot(378.0, 50.0), true)
+private val TALL =
+    Layout("0 0 120 520", 26.0, listOf(4.0, 212.0, 112.0, 92.0), Spot(60.0, 238.0), Spot(44.0, 273.0), false)
+private val WIDE =
+    Layout("0 0 680 104", 33.5, listOf(262.0, 4.0, 156.0, 96.0), Spot(303.0, 63.0), Spot(378.0, 50.0), true)
 
 /** Draws one lane. Every tick on a rail is one second, so the shorter rail gets there first. */
 class LanePanel(private val index: Int, onPick: () -> Unit) {
@@ -105,7 +121,12 @@ class LanePanel(private val index: Int, onPick: () -> Unit) {
         val late = if (view.backupInTime) 0 else view.backup
         guards.show(shot.standing(Side.THEM) - late, "", layout.guards, 0.0)
         guards.clearCaption()
-        us.show(shot.standing(Side.US), "", layout.push(if (outcome.taken) shot.fight else shot.fight * (1 - shot.fight)), seconds)
+        us.show(
+            shot.standing(Side.US),
+            "",
+            layout.push(if (outcome.taken) shot.fight else shot.fight * (1 - shot.fight)),
+            seconds
+        )
         us.clearCaption()
     }
 
@@ -133,19 +154,36 @@ class LanePanel(private val index: Int, onPick: () -> Unit) {
 
     private fun describe(view: LaneView): String {
         val backup = if (view.backup == 0) "No backup." else "${view.backup} backup in ${view.backupTime} seconds."
-        val extra = if (view.extra == TRAP_GUARDS) " $TRAP_GUARDS of them were posted by the player before you." else if (view.expected) " One extra guard because you were just here." else ""
+        val extra =
+            if (view.extra == TRAP_GUARDS) " $TRAP_GUARDS of them were posted by the player before you." else if (view.expected) " One extra guard because you were just here." else ""
         return "Lane ${index + 1}, ${view.value} points. ${view.guards} guards. $backup Your $SQUAD arrive in ${view.travel} seconds.$extra"
     }
 
     private fun rail(seconds: Int, at: (Double) -> Spot) {
         val from = at(-0.9)
         val to = at(seconds.toDouble())
-        rails.appendChild(svg("line", "class" to "rail", "x1" to "${from.x}", "y1" to "${from.y}", "x2" to "${to.x}", "y2" to "${to.y}"))
+        rails.appendChild(
+            svg(
+                "line",
+                "class" to "rail",
+                "x1" to "${from.x}",
+                "y1" to "${from.y}",
+                "x2" to "${to.x}",
+                "y2" to "${to.y}"
+            )
+        )
         repeat(seconds) { tick ->
             val spot = at(tick - 0.45)
             val (dx, dy) = if (layout.wide) 0.0 to 7.0 else 7.0 to 0.0
             rails.appendChild(
-                svg("line", "class" to "tick", "x1" to "${spot.x - dx}", "y1" to "${spot.y - dy}", "x2" to "${spot.x + dx}", "y2" to "${spot.y + dy}"),
+                svg(
+                    "line",
+                    "class" to "tick",
+                    "x1" to "${spot.x - dx}",
+                    "y1" to "${spot.y - dy}",
+                    "x2" to "${spot.x + dx}",
+                    "y2" to "${spot.y + dy}"
+                ),
             )
         }
     }

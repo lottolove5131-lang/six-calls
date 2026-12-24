@@ -61,7 +61,9 @@ fun stage(outcome: Outcome, ms: Double): Shot {
             !view.backupInTime -> GATE + 0.35 + spot.first
             else -> {
                 val post = 0.9 + spot.first
-                if (arrived) post + (clash + 0.9 + spot.first - post) * ease(fight * 2) else GATE + (post - GATE) * ease(-away)
+                if (arrived) post + (clash + 0.9 + spot.first - post) * ease(fight * 2) else GATE + (post - GATE) * ease(
+                    -away
+                )
             }
         }
         val out = if (view.backupInTime) knockout(outcome, view.guards + index, pairs, fight) else 0.0
@@ -74,8 +76,16 @@ fun stage(outcome: Outcome, ms: Double): Shot {
 /** Everyone where they wait while the player decides. */
 fun waiting(view: LaneView): List<Fighter> =
     List(SQUAD) { formation(it, SQUAD).let { (dx, y) -> Fighter(Side.US, -GATE - view.travel - dx, y) } } +
-        List(view.guards) { formation(it, view.guards).let { (dx, y) -> Fighter(Side.THEM, 0.1 + dx, y) } } +
-        List(view.backup) { formation(it, view.backup).let { (dx, y) -> Fighter(Side.THEM, GATE + view.backupTime + dx, y) } }
+            List(view.guards) { formation(it, view.guards).let { (dx, y) -> Fighter(Side.THEM, 0.1 + dx, y) } } +
+            List(view.backup) {
+                formation(it, view.backup).let { (dx, y) ->
+                    Fighter(
+                        Side.THEM,
+                        GATE + view.backupTime + dx,
+                        y
+                    )
+                }
+            }
 
 /** Where the two front lines meet. It drifts toward whoever is losing. */
 private fun clashLine(outcome: Outcome, fight: Double): Double {

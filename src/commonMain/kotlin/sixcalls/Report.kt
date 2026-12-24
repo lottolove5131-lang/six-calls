@@ -17,7 +17,8 @@ fun clockMs(round: Int) = CLOCKS_MS[round]
 fun resolveMs(record: RoundRecord) =
     (record.outcome.view?.let(::settledMs) ?: 0) + READ_MS + if (record.state.round == ROUNDS - 1) LAST_READ_MS else 0
 
-val LONGEST_MATCH_MS = COUNT_IN_MS + (0 until ROUNDS).sumOf { clockMs(it) + LONGEST_TRAVEL * STEP_MS + FIGHT_MS + READ_MS } + LAST_READ_MS + TRAP_MS + TRAP_READ_MS
+val LONGEST_MATCH_MS =
+    COUNT_IN_MS + (0 until ROUNDS).sumOf { clockMs(it) + LONGEST_TRAVEL * STEP_MS + FIGHT_MS + READ_MS } + LAST_READ_MS + TRAP_MS + TRAP_READ_MS
 
 data class RoundRecord(val state: MatchState, val scene: Scene, val outcome: Outcome, val usedMs: Int)
 
@@ -99,19 +100,50 @@ fun coachStyle(points: Int, perfect: Int, records: List<RoundRecord>): CoachStyl
     return when {
         points * 100 >= perfect * 95 ->
             CoachStyle("The Mastermind", "$points of $perfect possible points.", "Nothing left to fix. Do it faster.")
+
         missed >= 2 ->
-            CoachStyle("The Overthinker", "The clock beat you on $missed calls.", "A lost lane scores the same as no call. Guess.")
+            CoachStyle(
+                "The Overthinker",
+                "The clock beat you on $missed calls.",
+                "A lost lane scores the same as no call. Guess."
+            )
+
         big >= 4 ->
-            CoachStyle("The Big-Game Caller", "You went for the 300 lane $big times.", if (doubled) "Now try a 200 lane they are not watching." else "Save Double for a 300 lane that is already open.")
+            CoachStyle(
+                "The Big-Game Caller",
+                "You went for the 300 lane $big times.",
+                if (doubled) "Now try a 200 lane they are not watching." else "Save Double for a 300 lane that is already open."
+            )
+
         repeats >= 3 ->
-            CoachStyle("The Hammer", "You called the same lane twice running $repeats times.", "They add a guard where you just were. Move.")
+            CoachStyle(
+                "The Hammer",
+                "You called the same lane twice running $repeats times.",
+                "They add a guard where you just were. Move."
+            )
+
         small >= 3 ->
-            CoachStyle("The Banker", "You took the 100 lane $small times.", "Look for big backup that arrives after you do.")
+            CoachStyle(
+                "The Banker",
+                "You took the 100 lane $small times.",
+                "Look for big backup that arrives after you do."
+            )
+
         playsUsed <= 1 ->
             CoachStyle("The Purist", "You used $playsUsed of 3 plays.", "Unused plays are worth nothing at the end.")
+
         average < 3_500 ->
-            CoachStyle("The Quick Trigger", "$seconds per call on average.", "Spend one more second counting their backup.")
+            CoachStyle(
+                "The Quick Trigger",
+                "$seconds per call on average.",
+                "Spend one more second counting their backup."
+            )
+
         else ->
-            CoachStyle("The Reader", "$seconds per call, $playsUsed plays used, no lane overplayed.", "Next: plan which lane you want two calls from now.")
+            CoachStyle(
+                "The Reader",
+                "$seconds per call, $playsUsed plays used, no lane overplayed.",
+                "Next: plan which lane you want two calls from now."
+            )
     }
 }

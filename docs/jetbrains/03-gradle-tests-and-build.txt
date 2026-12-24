@@ -1,3 +1,5 @@
+gradlew cleanJvmTest cleanJsNodeTest jvmTest jsNodeTest balanceReport jsBrowserDistribution
+
 > Task :cleanJvmTest
 > Task :cleanJsNodeTest
 > Task :kmpPartiallyResolvedDependenciesChecker
@@ -8,17 +10,28 @@
 > Task :compileKotlinJs
 > Task :compileTestKotlinJvm
 > Task :balanceReport
-5000 matches generated in 1332 ms
+5000 matches generated in 8709 ms
 Perfect score: lowest 1300, middle 1800, highest 2000
 Average share of a perfect score:
-  Fewest guards now             38.7%  (highest 55%)
-  Always the 300 lane           32.1%  (highest 53%)
-  Always the 100 lane           17.9%  (highest 40%)
-  Best lane, plays never used   67.8%  (highest 80%)
-  Random taps                   37.6%
+  Fewest guards now             36.7%  (highest 55%)
+  Always the 300 lane           32.3%  (highest 53%)
+  Always the 100 lane           18.7%  (highest 40%)
+  Best lane, plays never used   67.9%  (highest 80%)
+  Random taps                   37.9%
 How often each way of reading the board finds the best lane, call by call:
-  Emptiest lane right now      100%  100%   20%   21%   20%   20%
-  Fears every backup           100%   87%   75%   75%   31%   31%
+  Emptiest lane right now      100%  100%   18%   19%   17%   21%
+  Fears every backup           100%   86%   74%   74%   27%   32%
+The seventh tap, 2 guards against the next player's last call. How often each habit finds the most damaging lane:
+  The 300 lane                  52.6%
+  The emptiest lane             21.1%
+  The lane you would call      100.0%
+  Any lane at random            34.4%
+How often well-placed guards earn a stop, by how the next player makes the last call:
+  Reads the board              100.0%  (ran into them 0.0%, went around for less 100.0%)
+  Always the 300 lane           52.6%  (ran into them 52.6%, went around for less 0.0%)
+  Taps at random                67.3%  (ran into them 33.9%, went around for less 33.5%)
+  Points the best placement takes away: 100 in 70%, 200 in 29%
+  Guards already in the best lane: 1 in 8%, 2 in 5%, 3 in 34%, 4 in 52%
 > Task :jvmTestClasses
 > Task :jvmTest
 > Task :jsMainClasses
@@ -30,23 +43,26 @@ How often each way of reading the board finds the best lane, call by call:
 > Task :jsTestTestDevelopmentExecutableCompileSync
 > Task :jsNodeTest
 > Task :jsBrowserProductionWebpack
-asset six-calls.js 126 KiB [emitted] [minimized] (name: main) 1 related asset
- 189 KiB [built] [code generated] [35 warnings]
- 213 KiB [built] [code generated] [12 warnings]
-webpack 5.111.1 compiled successfully in 1705 ms
+asset six-calls.js 135 KiB [emitted] [minimized] (name: main) 1 related asset
+build\js\packages\six-calls\kotlin\six-calls.js 215 KiB [built] [code generated] [36 warnings]
+build\js\packages\six-calls\kotlin\kotlin-kotlin-stdlib.js 215 KiB [built] [code generated] [12 warnings]
+webpack 5.111.1 compiled successfully in 3719 ms
 > Task :jsBrowserDistribution
-[Incubating] Problems report is available at: file:///
-BUILD SUCCESSFUL in 12s
+BUILD SUCCESSFUL in 38s
 29 actionable tasks: 18 executed, 11 up-to-date
+Consider enabling configuration cache to speed up this build: https://docs.gradle.org/9.9.4/userguide/configuration_cache_enabling.html
 
 Tests per class (from build/test-results)
   jvmTest     CurveTest   4 tests, 0 failures
   jvmTest     FeedTest    3 tests, 0 failures
   jvmTest     MatchTest   12 tests, 0 failures
+  jvmTest     ReadmeTest  2 tests, 0 failures
   jvmTest     RulesTest   8 tests, 0 failures
   jvmTest     StageTest   7 tests, 0 failures
+  jvmTest     TrapTest    9 tests, 0 failures
   jsNodeTest  CurveTest   4 tests, 0 failures
   jsNodeTest  FeedTest    3 tests, 0 failures
   jsNodeTest  MatchTest   12 tests, 0 failures
   jsNodeTest  RulesTest   8 tests, 0 failures
   jsNodeTest  StageTest   7 tests, 0 failures
+  jsNodeTest  TrapTest    9 tests, 0 failures

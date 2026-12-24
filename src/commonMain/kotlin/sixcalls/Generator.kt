@@ -61,7 +61,14 @@ private fun generateScene(dice: Dice, round: Int): Scene {
     while (true) {
         val values = dice.shuffle(listOf(100, 200, 300))
         val scene = Scene(values.map { generateLane(dice, it, round) })
-        if (alwaysPlayable(scene, round) && (round < ROUNDS - 1 || trapIsAChoice(scene)) && (if (honest) looksRightAndIs(scene, round) else fitsTheCurve(scene, round))) return scene
+        if (alwaysPlayable(
+                scene,
+                round
+            ) && (round < ROUNDS - 1 || trapIsAChoice(scene)) && (if (honest) looksRightAndIs(
+                scene,
+                round
+            ) else fitsTheCurve(scene, round))
+        ) return scene
     }
 }
 
@@ -79,7 +86,8 @@ fun possibleAlerts(round: Int): List<Int?> = if (round == 0) listOf(null) else l
 /** Every way the extra guards can stand when this round starts, including the ones a player posted. */
 fun possibleStates(round: Int): List<MatchState> =
     possibleAlerts(round).map { MatchState(round = round, alert = it) } +
-        if (round == ROUNDS - 1) possibleTraps.filterNotNull().map { MatchState(round = round, alert = it.lane, trap = it) } else emptyList()
+            if (round == ROUNDS - 1) possibleTraps.filterNotNull()
+                .map { MatchState(round = round, alert = it.lane, trap = it) } else emptyList()
 
 /** However the match has gone so far, at least one lane can be taken without a play. */
 fun alwaysPlayable(scene: Scene, round: Int): Boolean = possibleStates(round).all { state ->
@@ -95,7 +103,8 @@ fun trapCost(scene: Scene, lane: Int): Int {
 }
 
 /** One lane hurts the next player and another does not, so where the guards go is a real decision. */
-fun trapIsAChoice(scene: Scene): Boolean = (0 until LANES).map { trapCost(scene, it) }.let { it.max() > 0 && it.min() == 0 }
+fun trapIsAChoice(scene: Scene): Boolean =
+    (0 until LANES).map { trapCost(scene, it) }.let { it.max() > 0 && it.min() == 0 }
 
 /** The lane a first-time player reaches for: the one that looks emptiest right now. */
 fun emptiestLane(state: MatchState, scene: Scene): Int =
@@ -115,7 +124,8 @@ private fun Lane.looksShutButIsOpen() = guards < SQUAD && lead(this) < 0 && guar
 fun looksRightAndIs(scene: Scene, round: Int): Boolean {
     val calm = MatchState(round = round)
     val emptiest = emptiestLane(calm, scene)
-    return emptiest == bestLane(calm, scene) && scene.lanes.withIndex().any { (lane, it) -> lane != emptiest && (it.isTrap() || it.looksShutButIsOpen()) }
+    return emptiest == bestLane(calm, scene) && scene.lanes.withIndex()
+        .any { (lane, it) -> lane != emptiest && (it.isTrap() || it.looksShutButIsOpen()) }
 }
 
 /**
@@ -131,6 +141,7 @@ fun fitsTheCurve(scene: Scene, round: Int): Boolean {
             val state = MatchState(round = round, alert = alert)
             emptiestLane(state, scene) == bestLane(state, scene) && scene.lanes.any { it.guards >= SQUAD }
         }
+
         2, 3 -> emptiest.isTrap() && lead(emptiest) >= 2
         else -> {
             val best = scene.lanes[bestLane(calm, scene)]

@@ -35,8 +35,22 @@ fun stoppedByTrap(record: RoundRecord): Boolean {
     return resolve(record.state.copy(alert = null), record.scene, call).taken
 }
 
+/** Points lost by going around the posted guards: the best lane left paid less than the lane they shut. */
+fun detourCost(record: RoundRecord): Int {
+    val call = record.outcome.call ?: return 0
+    val guarded = record.state.alert ?: return 0
+    if (!record.state.isDuel || call.lane == guarded || !record.outcome.taken || !isBestLane(record)) return 0
+    val there = Call(guarded, call.play)
+    if (resolve(record.state, record.scene, there).taken) return 0
+    return maxOf(0, resolve(record.state.copy(alert = null), record.scene, there).points - record.outcome.points)
+}
+
+/** The previous player earns a stop when their guards cost points, whether you ran into them or had to go around. */
+fun guardsPaidOff(record: RoundRecord) = stoppedByTrap(record) || detourCost(record) > 0
+
 /** You ran straight into the guards the previous player posted, and won. */
-fun beatTheTrap(record: RoundRecord) = record.state.isDuel && record.outcome.taken && record.outcome.call!!.lane == record.state.alert
+fun beatTheTrap(record: RoundRecord) =
+    record.state.isDuel && record.outcome.taken && record.outcome.call!!.lane == record.state.alert
 
 fun headline(record: RoundRecord): String = when {
     stoppedByTrap(record) -> "${record.state.trap!!.ownerTitle}'s guards held!"
@@ -57,8 +71,14 @@ private fun title(record: RoundRecord): String = when (momentOf(record)) {
 }
 
 /** The reason, built only from numbers that were on the board. */
-fun explain(record: RoundRecord): String =
-    if (stoppedByTrap(record)) "$SQUAD against ${record.outcome.view!!.defenders}. Without those $TRAP_GUARDS guards it was yours." else explain(record.outcome)
+fun explain(record: RoundRecord): String {
+    val detour = detourCost(record)
+    return when {
+        stoppedByTrap(record) -> "$SQUAD against ${record.outcome.view!!.defenders}. Without those $TRAP_GUARDS guards it was yours."
+        detour > 0 -> "But ${record.state.trap!!.owner}'s guards cost you $detour in lane ${record.state.alert!! + 1}."
+        else -> explain(record.outcome)
+    }
+}
 
 fun explain(outcome: Outcome): String {
     val view = outcome.view ?: return "The clock ran out."
@@ -87,18 +107,11 @@ fun judgement(record: RoundRecord): String {
     val best = payoffs.indices.maxBy { payoffs[it] }
     return when {
         isBestLane(record) && wasUnneeded(record) -> "Best lane. It did not need ${record.outcome.call!!.play!!.title}."
-        isBestLane(record) && closedElsewhere(record) -> "Best lane left: ${record.state.trap!!.owner} had closed lane ${record.state.alert!! + 1}."
+        detourCost(record) > 0 -> "Best lane left: ${record.state.trap!!.owner} had closed lane ${record.state.alert!! + 1}."
         isBestLane(record) -> "Best lane: nothing else paid more."
         record.outcome.taken -> "Wrong lane: lane ${best + 1} paid ${payoffs[best]}."
         else -> "Lane ${best + 1} was open for ${payoffs[best]}."
     }
-}
-
-/** The previous player's guards shut a lane that would have paid more than the one that was called. */
-private fun closedElsewhere(record: RoundRecord): Boolean {
-    if (!record.state.isDuel || record.outcome.call == null) return false
-    val without = resolve(record.state.copy(alert = null), record.scene, Call(record.state.alert!!, record.outcome.call.play))
-    return without.points > record.outcome.points
 }
 
 /** What the seventh tap did to the next player. */
@@ -112,5 +125,9 @@ fun trapVerdict(scene: Scene, lane: Int?): String {
 /** A play was spent on a lane that paid the same without it. */
 fun wasUnneeded(record: RoundRecord): Boolean {
     val call = record.outcome.call ?: return false
-    return call.play != null && record.outcome.taken && resolve(record.state, record.scene, call.copy(play = null)).points == record.outcome.points
+    return call.play != null && record.outcome.taken && resolve(
+        record.state,
+        record.scene,
+        call.copy(play = null)
+    ).points == record.outcome.points
 }

@@ -3,12 +3,19 @@ package sixcalls
 import kotlin.test.*
 
 class FeedTest {
-    @Test fun theCrowdRebuildsTheSameMatchFromOneLine() {
+    @Test
+    fun theCrowdRebuildsTheSameMatchFromOneLine() {
         for (match in matches.take(40)) {
             val dice = Dice(match.seed)
             val session = Session(match)
             while (true) {
-                val feed = Feed("a1", Phase.DECIDE, 1234, match.seed, Play.FEINT, session.records.map { LoggedCall(it.outcome.call, it.usedMs) })
+                val feed = Feed(
+                    "a1",
+                    Phase.DECIDE,
+                    1234,
+                    match.seed,
+                    Play.FEINT,
+                    session.records.map { LoggedCall(it.outcome.call, it.usedMs) })
                 val received = Feed.decode(feed.encode())
                 assertEquals(feed, received)
                 val copy = received!!.replay()
@@ -21,16 +28,30 @@ class FeedTest {
         }
     }
 
-    @Test fun brokenLinesAreIgnored() {
+    @Test
+    fun brokenLinesAreIgnored() {
         val broken = listOf(
-            "", "six1", "Playing now", "six0|a|DECIDE|0|1|-|", "six2|a|NOPE|0|1|-||-", "six2|a|DECIDE|-5|1|-||-", "six2|a|DECIDE|x|1|-||-",
-            "six2|a|DECIDE|0|1|9||-", "six2|a|DECIDE|0|1|-|7-:10|-", "six2|a|DECIDE|0|1|-|0-|-", "six2|a|DECIDE|0|1|-|x:1,x:1,x:1,x:1,x:1,x:1,x:1|-",
-            "six2|a|DECIDE|0|1|-||", "six2|a|DECIDE|0|1|-||3ACE", "six2|a|DECIDE|0|1|-||1<b>", "six2|a|DECIDE|0|1|-||1ACES",
+            "",
+            "six1",
+            "Playing now",
+            "six0|a|DECIDE|0|1|-|",
+            "six2|a|NOPE|0|1|-||-",
+            "six2|a|DECIDE|-5|1|-||-",
+            "six2|a|DECIDE|x|1|-||-",
+            "six2|a|DECIDE|0|1|9||-",
+            "six2|a|DECIDE|0|1|-|7-:10|-",
+            "six2|a|DECIDE|0|1|-|0-|-",
+            "six2|a|DECIDE|0|1|-|x:1,x:1,x:1,x:1,x:1,x:1,x:1|-",
+            "six2|a|DECIDE|0|1|-||",
+            "six2|a|DECIDE|0|1|-||3ACE",
+            "six2|a|DECIDE|0|1|-||1<b>",
+            "six2|a|DECIDE|0|1|-||1ACES",
         )
         for (line in broken) assertNull(Feed.decode(line), line)
     }
 
-    @Test fun stakesOnlyPromiseWhatCanHappen() {
+    @Test
+    fun stakesOnlyPromiseWhatCanHappen() {
         for (match in matches.take(40)) {
             val dice = Dice(match.seed)
             val session = Session(match)

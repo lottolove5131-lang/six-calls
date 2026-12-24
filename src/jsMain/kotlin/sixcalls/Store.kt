@@ -11,7 +11,8 @@ data class Entry(val name: String, val rating: Int, val at: Double, val stops: I
 object Link {
     const val HELLO = "hello"
     const val SCORES = "scores"
-    private val channel: dynamic = js("typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('six-calls')")
+    private val channel: dynamic =
+        js("typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('six-calls')")
 
     fun send(line: String) {
         if (channel != null) channel.postMessage(line)
@@ -38,7 +39,8 @@ object Store {
     /** Rows that cannot be read are skipped, so one damaged save does not empty the board or stop the game. */
     fun today(): List<Entry> = try {
         val raw = localStorage.getItem(key())
-        if (raw == null) fallback.takeIf { !storageWorks }.orEmpty() else JSON.parse<Array<dynamic>>(raw).mapNotNull(::readRow).sortedWith(ORDER).take(SIZE)
+        if (raw == null) fallback.takeIf { !storageWorks }.orEmpty() else JSON.parse<Array<dynamic>>(raw)
+            .mapNotNull(::readRow).sortedWith(ORDER).take(SIZE)
     } catch (_: Throwable) {
         fallback
     }

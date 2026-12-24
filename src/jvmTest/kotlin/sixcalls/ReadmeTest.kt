@@ -7,7 +7,8 @@ import kotlin.test.*
 class ReadmeTest {
     private val text = File("README.md").readText()
 
-    @Test fun everyLinkedLineHoldsWhatTheReadmeSays() {
+    @Test
+    fun everyLinkedLineHoldsWhatTheReadmeSays() {
         val links = Regex("""\[`([^`]+)`]\(([^)#]+)#L(\d+)\)""").findAll(text).toList()
         assertTrue(links.size >= 15, "only ${links.size} line links found")
         for (link in links) {
@@ -17,7 +18,11 @@ class ReadmeTest {
         }
     }
 
-    @Test fun everyLinkedFileExists() {
-        for (link in Regex("""]\(([^)#:]+)\)""").findAll(text)) assertTrue(File(link.groupValues[1]).exists(), link.groupValues[1])
+    @Test
+    fun everyLinkedFileExists() {
+        for (link in Regex("""]\(([^)#:]+)\)""").findAll(text)) assertTrue(
+            File(link.groupValues[1]).exists(),
+            link.groupValues[1]
+        )
     }
 }

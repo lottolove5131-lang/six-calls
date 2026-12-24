@@ -12,48 +12,56 @@ class RulesTest {
     )
     private val start = MatchState()
 
-    @Test fun backupThatIsLateDoesNotCount() {
+    @Test
+    fun backupThatIsLateDoesNotCount() {
         val outcome = resolve(start, scene, Call(0))
         assertTrue(outcome.taken)
         assertEquals("5 beats 2. Their backup was 2s too late.", explain(outcome))
     }
 
-    @Test fun backupThatTiesDoesCount() {
+    @Test
+    fun backupThatTiesDoesCount() {
         val outcome = resolve(start, scene, Call(1))
         assertFalse(outcome.taken)
         assertEquals("Backup arrived when you did: 5 against 5.", explain(outcome))
     }
 
-    @Test fun aOneSecondLeadIsExplained() {
+    @Test
+    fun aOneSecondLeadIsExplained() {
         val close = Scene(listOf(Lane(300, guards = 2, backup = 3, backupTime = 4, travel = 3)))
         assertEquals("5 beats 2. Their backup was 1s too late.", explain(resolve(start, close, Call(0))))
     }
 
-    @Test fun equalNumbersDoNotTakeTheLane() {
+    @Test
+    fun equalNumbersDoNotTakeTheLane() {
         val outcome = resolve(start, scene, Call(2))
         assertFalse(outcome.taken)
         assertEquals("5 against 5. You need more, not equal.", explain(outcome))
     }
 
-    @Test fun eachPlayDoesWhatItsLabelSays() {
+    @Test
+    fun eachPlayDoesWhatItsLabelSays() {
         assertTrue(resolve(start, scene, Call(1, Play.SPRINT)).taken)
         assertTrue(resolve(start, scene, Call(2, Play.FEINT)).taken)
         assertEquals(200, resolve(start, scene, Call(0, Play.DOUBLE)).points)
         assertEquals(0, resolve(start, scene, Call(2, Play.DOUBLE)).points)
     }
 
-    @Test fun aPlayWorksOnlyOnce() {
+    @Test
+    fun aPlayWorksOnlyOnce() {
         val next = advance(start, resolve(start, scene, Call(1, Play.SPRINT)))
         assertFailsWith<IllegalArgumentException> { resolve(next, scene, Call(1, Play.SPRINT)) }
     }
 
-    @Test fun rivalsAddAGuardWhereYouJustWere() {
+    @Test
+    fun rivalsAddAGuardWhereYouJustWere() {
         val next = advance(start, resolve(start, scene, Call(0)))
         assertEquals(3, viewLane(next, scene, 0, null).guards)
         assertEquals(2, viewLane(next, scene, 1, null).guards)
     }
 
-    @Test fun losingACallCostsNothingElse() {
+    @Test
+    fun losingACallCostsNothingElse() {
         val afterLoss = advance(start, resolve(start, scene, Call(2)))
         val afterMissedClock = advance(start, resolve(start, scene, null))
         assertEquals(MatchState(round = 1, alert = 2), afterLoss)

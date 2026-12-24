@@ -32,3 +32,8 @@ tasks.register<JavaExec>("balanceReport") {
     classpath = main.output.allOutputs + (main.runtimeDependencyFiles ?: files())
     mainClass = "sixcalls.BalanceReportKt"
 }
+
+// ReadmeTest reads these files, so a change in them has to rerun the tests.
+tasks.named<Test>("jvmTest") {
+    inputs.files("README.md", fileTree("docs"), fileTree("src")).withPathSensitivity(PathSensitivity.RELATIVE)
+}

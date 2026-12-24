@@ -1,0 +1,31 @@
+format -dry -r -m "*.kt" -s .idea/codeStyles/Project.xml src
+
+IntelliJ IDEA 2026.3.2, build IU-263.9005.84 Formatter
+Checking src/commonMain/kotlin/sixcalls/Feed.kt...Formatted well
+Checking src/commonMain/kotlin/sixcalls/Generator.kt...Formatted well
+Checking src/commonMain/kotlin/sixcalls/Moment.kt...Formatted well
+Checking src/commonMain/kotlin/sixcalls/Report.kt...Formatted well
+Checking src/commonMain/kotlin/sixcalls/Rules.kt...Formatted well
+Checking src/commonMain/kotlin/sixcalls/Solver.kt...Formatted well
+Checking src/commonMain/kotlin/sixcalls/Stage.kt...Formatted well
+Checking src/commonMain/kotlin/sixcalls/Strategies.kt...Formatted well
+Checking src/commonTest/kotlin/sixcalls/CurveTest.kt...Formatted well
+Checking src/commonTest/kotlin/sixcalls/FeedTest.kt...Formatted well
+Checking src/commonTest/kotlin/sixcalls/MatchTest.kt...Formatted well
+Checking src/commonTest/kotlin/sixcalls/RulesTest.kt...Formatted well
+Checking src/commonTest/kotlin/sixcalls/StageTest.kt...Formatted well
+Checking src/commonTest/kotlin/sixcalls/TrapTest.kt...Formatted well
+Checking src/jsMain/kotlin/sixcalls/Arena.kt...Formatted well
+Checking src/jsMain/kotlin/sixcalls/Board.kt...Formatted well
+Checking src/jsMain/kotlin/sixcalls/Dom.kt...Formatted well
+Checking src/jsMain/kotlin/sixcalls/LanePanel.kt...Formatted well
+Checking src/jsMain/kotlin/sixcalls/Main.kt...Formatted well
+Checking src/jsMain/kotlin/sixcalls/ShareCard.kt...Formatted well
+Checking src/jsMain/kotlin/sixcalls/Sound.kt...Formatted well
+Checking src/jsMain/kotlin/sixcalls/Store.kt...Formatted well
+Checking src/jvmMain/kotlin/sixcalls/BalanceReport.kt...Formatted well
+Checking src/jvmTest/kotlin/sixcalls/ReadmeTest.kt...Formatted well
+
+24 file(s) scanned.
+24 file(s) checked.
+24 file(s) are well formed.

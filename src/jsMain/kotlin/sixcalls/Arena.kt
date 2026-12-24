@@ -68,7 +68,11 @@ class Arena(private val canvas: HTMLCanvasElement, private val calm: Boolean) {
                 waiting(lanes[lane].view).forEach { pawn(road, it, 0.0) }
                 plate(lanes[lane], lane, top, tall)
                 pen.globalAlpha = 1.0
-                if (record.outcome.view.let { it == null || ageMs >= if (calm) CALM_HOLD_MS else settledMs(it).toDouble() }) reveal(payoffs[lane], top, tall)
+                if (record.outcome.view.let { it == null || ageMs >= if (calm) CALM_HOLD_MS else settledMs(it).toDouble() }) reveal(
+                    payoffs[lane],
+                    top,
+                    tall
+                )
             }
         }
     }
@@ -89,22 +93,32 @@ class Arena(private val canvas: HTMLCanvasElement, private val calm: Boolean) {
             pen.translate(sin(ageMs / 17) * power * (1 - shot.fight), cos(ageMs / 23) * power * 0.6 * (1 - shot.fight))
         }
         strip(top, tall, wash, settled)
-        val road = Road(top, tall, if (calm) (if (ms > 0) 1.45 else 1.0) else 1 + 0.75 * ease((ms - begins + 300) / 420))
+        val road =
+            Road(top, tall, if (calm) (if (ms > 0) 1.45 else 1.0) else 1 + 0.75 * ease((ms - begins + 300) / 420))
         ground(road, view, shot.flag)
         if (moment == Moment.SWEEP && !calm) shockwave(road, shot.fight)
         if (moment == Moment.AMBUSHED) {
             val ambush = shot.fighters.takeLast(view.backup).map { it.x }.average()
             spotlight(road, ambush, if (calm) 0.0 else pulse(shot.fight, 0.3), RED)
         }
-        if (moment == Moment.JUST_IN_TIME || (view.backup > 0 && !view.backupInTime && outcome.taken)) shutter(road, shot.flag)
+        if (moment == Moment.JUST_IN_TIME || (view.backup > 0 && !view.backupInTime && outcome.taken)) shutter(
+            road,
+            shot.flag
+        )
 
         val marching = !calm && ms < begins
         shot.fighters.forEach { pawn(road, it, if (marching) ageMs else 0.0) }
         if (outcome.margin == 1 && outcome.taken) {
-            shot.fighters.firstOrNull { it.side == Side.US && it.fall < 0.5 && settled > 0 }?.let { spotlight(road, it.x, settled, GOLD) }
+            shot.fighters.firstOrNull { it.side == Side.US && it.fall < 0.5 && settled > 0 }
+                ?.let { spotlight(road, it.x, settled, GOLD) }
         }
         if (outcome.call?.play == Play.SPRINT && marching) speedLines(road, shot.fighters.first().x, ageMs)
-        if (isBestLane(record) && !calm) confetti(road, shot.fight, ageMs - begins, if (moment == Moment.SWEEP || scene.doubled) 70 else 26)
+        if (isBestLane(record) && !calm) confetti(
+            road,
+            shot.fight,
+            ageMs - begins,
+            if (moment == Moment.SWEEP || scene.doubled) 70 else 26
+        )
         plate(scene, lane, top, tall)
         pen.restore()
     }
@@ -171,9 +185,21 @@ class Arena(private val canvas: HTMLCanvasElement, private val calm: Boolean) {
         pen.fillStyle = if (scene.doubled) GOLD else "#E3EBF0"
         pen.fillRect(-20.0, top - 20, labelWidth + 20, tall + 40)
         val middle = top + tall / 2
-        if (tall < 140) return text("${lane + 1}:  ${scene.view.value}", labelWidth / 2, middle + tall * 0.13, tall * 0.38, INK)
+        if (tall < 140) return text(
+            "${lane + 1}:  ${scene.view.value}",
+            labelWidth / 2,
+            middle + tall * 0.13,
+            tall * 0.38,
+            INK
+        )
         text("LANE ${lane + 1}", labelWidth / 2, middle - tall.coerceAtMost(260.0) * 0.17, min(24.0, tall * 0.15), SOFT)
-        text("${scene.view.value}", labelWidth / 2, middle + min(24.0, tall * 0.13), min(labelWidth * 0.46, tall * 0.42), INK)
+        text(
+            "${scene.view.value}",
+            labelWidth / 2,
+            middle + min(24.0, tall * 0.13),
+            min(labelWidth * 0.46, tall * 0.42),
+            INK
+        )
     }
 
     /** What a lane nobody ran would have paid. */
@@ -193,7 +219,12 @@ class Arena(private val canvas: HTMLCanvasElement, private val calm: Boolean) {
         pen.lineWidth = 3.0
         fun rail(from: Double, seconds: Int, direction: Int) {
             line(road.x(from), road.middle, road.x(from + direction * seconds), road.middle)
-            for (tick in 1..seconds) line(road.x(from + direction * tick), road.middle - 8, road.x(from + direction * tick), road.middle + 8)
+            for (tick in 1..seconds) line(
+                road.x(from + direction * tick),
+                road.middle - 8,
+                road.x(from + direction * tick),
+                road.middle + 8
+            )
         }
         rail(-GATE, view.travel, -1)
         if (view.backup > 0) rail(GATE, view.backupTime, 1)
@@ -333,7 +364,12 @@ class Arena(private val canvas: HTMLCanvasElement, private val calm: Boolean) {
             val speed = road.tall * (0.7 + 1.1 * scatter(index, 2))
             tinted(1 - seconds / 1.1) {
                 pen.fillStyle = if (index % 2 == 0) GOLD else BLUE
-                pen.fillRect(road.x(0.0) + cos(angle) * speed * seconds * 1.7, road.middle + sin(angle) * speed * seconds + road.tall * 0.8 * seconds * seconds, 11.0, 7.0)
+                pen.fillRect(
+                    road.x(0.0) + cos(angle) * speed * seconds * 1.7,
+                    road.middle + sin(angle) * speed * seconds + road.tall * 0.8 * seconds * seconds,
+                    11.0,
+                    7.0
+                )
             }
         }
     }
@@ -363,7 +399,14 @@ class Arena(private val canvas: HTMLCanvasElement, private val calm: Boolean) {
         pen.asDynamic().roundRect(x, y, wide, high, radius)
     }
 
-    private fun text(value: String, x: Double, y: Double, size: Double, color: String, align: CanvasTextAlign = CanvasTextAlign.CENTER) {
+    private fun text(
+        value: String,
+        x: Double,
+        y: Double,
+        size: Double,
+        color: String,
+        align: CanvasTextAlign = CanvasTextAlign.CENTER
+    ) {
         pen.font = "700 ${size}px 'Barlow Condensed', 'Arial Narrow', sans-serif"
         pen.textAlign = align
         pen.fillStyle = color

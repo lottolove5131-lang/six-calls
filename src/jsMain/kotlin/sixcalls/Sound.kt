@@ -5,12 +5,19 @@ import kotlinx.browser.localStorage
 /** Short synthesized cues. The game says everything on screen too, so sound can stay off. */
 object Sound {
     private var context: dynamic = null
-    var on = try { localStorage.getItem("six-calls/sound") != "off" } catch (_: Throwable) { true }
+    var on = try {
+        localStorage.getItem("six-calls/sound") != "off"
+    } catch (_: Throwable) {
+        true
+    }
         private set
 
     fun toggle() {
         on = !on
-        try { localStorage.setItem("six-calls/sound", if (on) "on" else "off") } catch (_: Throwable) { }
+        try {
+            localStorage.setItem("six-calls/sound", if (on) "on" else "off")
+        } catch (_: Throwable) {
+        }
     }
 
     fun tick() = notes(0.06, 880.0)

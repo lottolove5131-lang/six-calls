@@ -52,6 +52,7 @@ let game = await openGame();
 const phase = (name, timeout = 20000) => game.waitForSelector(name.split(",").map((n) => `[data-phase=${n}]`).join(","), { timeout });
 const key = () => { const d = new Date(); return `six-calls/${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
 const stored = () => game.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? "[]").map((row) => `${row.name} ${row.rating}`), key());
+const stops = (name) => game.evaluate(([k, n]) => { try { return JSON.parse(localStorage.getItem(k) ?? "[]").filter((row) => row?.name === n).reduce((sum, row) => sum + (row.stops ?? 0), 0); } catch { return -1; } }, [key(), name]);
 const crowdRows = () => crowd.$$eval("#bigtop li:not(.none)", (items) => items.map((li) => `${li.children[1].textContent} ${li.children[2].textContent}`));
 async function memory(page) {
   const cdp = await context.newCDPSession(page);
@@ -69,18 +70,19 @@ async function freeze(page, ms) {
   await cdp.send("Page.setWebLifecycleState", { state: "active" });
   await cdp.detach();
 }
+/** What each lane pays right now, read from the labels a screen reader would speak. */
+async function board() {
+  const labels = await game.$$eval(".lane", (lanes) => lanes.map((lane) => lane.getAttribute("aria-label")));
+  return labels.map((label) => {
+    const [, points, guards, backup, at, us, travel] = label.match(/(\d+) points\. (\d+) guards\. (?:No backup|(\d+) backup in (\d+) seconds)\. \D*(\d+) arrive in (\d+)/).map(Number);
+    return us > guards + (backup && at <= travel ? backup : 0) ? points : 0;
+  });
+}
 const styles = {
   first: () => ["1"], middle: () => ["2"], last: () => ["3"],
   plays: (round) => (round < 3 ? ["qwe"[round], "123"[round]] : ["1"]),
   random: () => [["", "q", "w", "e"][Math.floor(Math.random() * 4)], "123"[Math.floor(Math.random() * 3)]].filter(Boolean),
-  reader: async () => {
-    const labels = await game.$$eval(".lane", (lanes) => lanes.map((lane) => lane.getAttribute("aria-label")));
-    const worth = labels.map((label) => {
-      const [, points, guards, backup, at, us, travel] = label.match(/(\d+) points\. (\d+) guards\. (?:No backup|(\d+) backup in (\d+) seconds)\. Your (\d+) arrive in (\d+)/).map(Number);
-      return us > guards + (backup && at <= travel ? backup : 0) ? points : 0;
-    });
-    return [String(worth.indexOf(Math.max(...worth)) + 1)];
-  },
+  reader: async () => { const worth = await board(); return [String(worth.indexOf(Math.max(...worth)) + 1)]; },
 };
 const names = Object.keys(styles);
 let expected = [];
@@ -88,7 +90,7 @@ let sync = [];
 let resets = [];
 let delay = [];
 let posted = null;
-const duels = { faced: 0, stopped: 0, beaten: 0 };
+const duels = { faced: 0, stopped: 0, beaten: 0, credited: 0 };
 const events = {};
 const note = (name) => { events[name] = (events[name] ?? 0) + 1; };
 const started = Date.now();
@@ -129,6 +131,8 @@ for (let match = 1; match <= Number(total); match++) {
       expect(posted ? hint === `Last call. ${posted.by} posted 2 guards in lane ${posted.lane}.` : !/posted/.test(hint), `match ${match}: guards should be ${JSON.stringify(posted)}, game says "${hint}"`);
     }
     const before = await game.innerText("#score");
+    const guard = round === 5 && posted && expected?.some((entry) => entry.row.startsWith(`${posted.by} `)) ? posted.by : null;
+    const credited = guard && await stops(guard);
     if (match % 20 === 11 && round === 4) note("clock allowed to run out"); else {
       const keys = await styles[style](round);
       for (const pressed of keys) await game.keyboard.press(pressed);
@@ -138,7 +142,13 @@ for (let match = 1; match <= Number(total); match++) {
     await game.waitForFunction(() => !/go!$/.test(document.querySelector("#message").textContent), null, { timeout: 6000 });
     const said = await game.innerText("#message");
     const heard = Date.now();
-    if (/guards held!/.test(said)) duels.stopped++;
+    const held = /guards (held!|cost you)/.test(said);
+    if (held) duels.stopped++;
+    if (guard) {
+      duels.credited += held ? 1 : 0;
+      const now = await stops(guard);
+      expect(now === credited + (held ? 1 : 0), `match ${match}: ${guard} went from ${credited} to ${now} stops, guards paid off: ${held}`);
+    }
     if (/^Beat .* guards!/.test(said)) duels.beaten++;
     await crowd.waitForFunction((line) => { const cue = document.querySelector("#cue").textContent.replace(/ \+\d+$/, ""); return cue && line.startsWith(cue); }, said, { timeout: 1500 })
       .then(() => sync.push(Date.now() - heard)).catch(async () => expect(false, `match ${match} call ${round + 1}: game says "${said}", crowd says "${await crowd.innerText("#cue")}"`));
@@ -148,7 +158,8 @@ for (let match = 1; match <= Number(total); match++) {
   if (!interrupted) {
     await phase("trap");
     if (match % 8 === 0) { note("nobody posted guards before the clock ran out"); posted = null; } else {
-      const lane = (match % 3) + 1;
+      const pays = await board();
+      const lane = match % 2 ? pays.indexOf(Math.max(...pays)) + 1 : (match % 3) + 1;
       await game.waitForTimeout(400);
       await game.keyboard.press(String(lane)); await game.keyboard.press(String((lane % 3) + 1));
       posted = { lane, by: "The last player" };

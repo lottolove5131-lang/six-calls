@@ -5,15 +5,18 @@ import kotlin.test.*
 internal val matches by lazy { (1..300).map { generateMatch(it) } }
 
 class MatchTest {
-    @Test fun sameSeedSameMatch() {
+    @Test
+    fun sameSeedSameMatch() {
         for (match in matches.take(50)) assertEquals(match, generateMatch(match.seed))
     }
 
-    @Test fun knownSeedStaysFixedAcrossPlatforms() {
+    @Test
+    fun knownSeedStaysFixedAcrossPlatforms() {
         assertEquals(KNOWN_SEED_FINGERPRINT, fingerprint(generateMatch(2027)))
     }
 
-    @Test fun sameCallsSameReport() {
+    @Test
+    fun sameCallsSameReport() {
         for (match in matches.take(50)) {
             val runs = List(2) {
                 val dice = Dice(match.seed)
@@ -28,25 +31,32 @@ class MatchTest {
         }
     }
 
-    @Test fun everyReachableSituationHasALaneYouCanTakeWithoutAPlay() {
+    @Test
+    fun everyReachableSituationHasALaneYouCanTakeWithoutAPlay() {
         for (match in matches) match.scenes.forEachIndexed { round, scene ->
             assertTrue(alwaysPlayable(scene, round), "seed ${match.seed} round $round")
         }
     }
 
-    @Test fun everyPathReachesTheEndInSixCalls() {
+    @Test
+    fun everyPathReachesTheEndInSixCalls() {
         for (match in matches.take(20)) {
             var frontier = setOf(MatchState())
             repeat(ROUNDS) {
                 frontier = frontier.flatMap { state ->
-                    (legalCalls(state) + null).map { advance(state, resolve(state, match.scenes[state.round], it)).copy(points = 0) }
+                    (legalCalls(state) + null).map {
+                        advance(state, resolve(state, match.scenes[state.round], it)).copy(
+                            points = 0
+                        )
+                    }
                 }.toSet()
             }
             assertTrue(frontier.isNotEmpty() && frontier.all { it.finished })
         }
     }
 
-    @Test fun solverAgreesWithBruteForce() {
+    @Test
+    fun solverAgreesWithBruteForce() {
         fun brute(match: Match, state: MatchState): Int = if (state.finished) 0 else legalCalls(state).maxOf {
             val outcome = resolve(state, match.scenes[state.round], it)
             outcome.points + brute(match, advance(state, outcome))
@@ -57,13 +67,18 @@ class MatchTest {
         }
     }
 
-    @Test fun habitsNeverBeatReading() {
+    @Test
+    fun habitsNeverBeatReading() {
         for (match in matches) for ((habit, limit) in HABIT_LIMITS) {
-            assertTrue(playOut(match.scenes, choose = habit.choose) * 100 <= match.perfect * limit, "seed ${match.seed} $habit")
+            assertTrue(
+                playOut(match.scenes, choose = habit.choose) * 100 <= match.perfect * limit,
+                "seed ${match.seed} $habit"
+            )
         }
     }
 
-    @Test fun perfectPlayRatesNineHundredPlusSpeed() {
+    @Test
+    fun perfectPlayRatesNineHundredPlusSpeed() {
         for (match in matches.take(50)) {
             val session = Session(match)
             while (!session.state.finished) session.submit(session.solver.best(session.state), 0)
@@ -73,7 +88,8 @@ class MatchTest {
         }
     }
 
-    @Test fun missingEveryClockStillEndsWithAReport() {
+    @Test
+    fun missingEveryClockStillEndsWithAReport() {
         val session = Session(matches.first())
         while (!session.state.finished) session.submit(null, clockMs(session.state.round))
         val report = session.report()
@@ -82,7 +98,8 @@ class MatchTest {
         assertNotNull(report.visibleMiss)
     }
 
-    @Test fun visibleMissIsTheBestSamePlayCallOnThatRound() {
+    @Test
+    fun visibleMissIsTheBestSamePlayCallOnThatRound() {
         for (match in matches.take(50)) {
             val dice = Dice(match.seed)
             val session = Session(match)
@@ -106,7 +123,8 @@ class MatchTest {
         }
     }
 
-    @Test fun perfectPlayerWhoGivesUpPointsNowStillFinishesPerfect() {
+    @Test
+    fun perfectPlayerWhoGivesUpPointsNowStillFinishesPerfect() {
         val sacrifices = matches.count { match ->
             val session = Session(match)
             while (!session.state.finished) session.submit(session.solver.best(session.state), 0)
@@ -117,7 +135,8 @@ class MatchTest {
         assertTrue(sacrifices > 0, "no seed makes perfect play pass up points on the board")
     }
 
-    @Test fun slowestMatchFitsInNinetySeconds() {
+    @Test
+    fun slowestMatchFitsInNinetySeconds() {
         assertTrue(LONGEST_MATCH_MS <= 90_000, "$LONGEST_MATCH_MS ms")
     }
 
@@ -126,6 +145,7 @@ class MatchTest {
     }
 
     private companion object {
-        const val KNOWN_SEED_FINGERPRINT = "22004,35004,13006|35455,12252,25005|21426,32352,12353|12113,34004,22325|32454,21412,11422|23254,13164,32434"
+        const val KNOWN_SEED_FINGERPRINT =
+            "22004,35004,13006|35455,12252,25005|21426,32352,12353|12113,34004,22325|32454,21412,11422|23254,13164,32434"
     }
 }
