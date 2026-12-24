@@ -8,7 +8,7 @@ class StageTest {
         matches.take(60).flatMap { match ->
             match.scenes.flatMapIndexed { round, scene ->
                 possibleStates(round).flatMap { state ->
-                    legalCalls(state).map { RoundRecord(state, scene, resolve(state, scene, it), 0) }
+                    legalCalls(state, scene).map { RoundRecord(state, scene, resolve(state, scene, it), 0) }
                 }
             }
         }
@@ -64,7 +64,8 @@ class StageTest {
         for (record in records) {
             val call = record.outcome.call!!
             val without = resolve(record.state, record.scene, call.copy(play = null)).points
-            val expected = call.play != null && record.outcome.taken && without == record.outcome.points
+            val expected =
+                call.play != null && record.scene.lastPlay == null && record.outcome.taken && without == record.outcome.points
             assertEquals(expected, wasUnneeded(record))
             if (expected && isBestLane(record)) assertTrue(call.play.title in judgement(record))
         }
@@ -79,7 +80,7 @@ class StageTest {
                 resolve(
                     record.state,
                     record.scene,
-                    Call(it, record.outcome.call!!.play)
+                    Call(it, record.scene.lastPlay ?: record.outcome.call!!.play)
                 ).points
             }
             assertEquals(record.outcome.points == best, isBestLane(record))

@@ -7,7 +7,7 @@ const val READ_MS = 900
 const val LAST_READ_MS = 900
 
 /** Time to post guards against the next player, then time to see what they did. */
-const val TRAP_MS = 8_000
+const val TRAP_MS = 9_000
 const val TRAP_READ_MS = 1_600
 const val COUNT_IN_MS = 3_000
 
@@ -30,6 +30,9 @@ class Session(val match: Match) {
     private val log = mutableListOf<RoundRecord>()
     val records: List<RoundRecord> get() = log
     val scene get() = match.scenes[state.round]
+
+    /** What the player can still use on the call at hand. */
+    val plays get() = playsFor(state, scene)
 
     fun submit(call: Call?, usedMs: Int): RoundRecord {
         check(!state.finished) { "The match is over" }
@@ -70,7 +73,7 @@ fun rating(points: Int, perfect: Int, records: List<RoundRecord>): Int {
 private fun buildReport(match: Match, records: List<RoundRecord>): Report {
     val points = records.sumOf { it.outcome.points }
     val miss = records.withIndex().map { (round, record) ->
-        val plays = listOf(null, record.outcome.call?.play).distinct()
+        val plays = listOf(null, record.scene.lastPlay ?: record.outcome.call?.play).distinct()
         val (better, available) = plays.flatMap { play -> (0 until LANES).map { Call(it, play) } }
             .map { it to resolve(record.state, record.scene, it).points }
             .maxBy { it.second }
@@ -130,7 +133,7 @@ fun coachStyle(points: Int, perfect: Int, records: List<RoundRecord>): CoachStyl
             )
 
         playsUsed <= 1 ->
-            CoachStyle("The Purist", "You used $playsUsed of 3 plays.", "Unused plays are worth nothing at the end.")
+            CoachStyle("The Purist", "You used $playsUsed of 4 plays.", "Unused plays are worth nothing at the end.")
 
         average < 3_500 ->
             CoachStyle(

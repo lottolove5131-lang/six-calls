@@ -35,18 +35,13 @@ fun stoppedByTrap(record: RoundRecord): Boolean {
     return resolve(record.state.copy(alert = null), record.scene, call).taken
 }
 
-/** Points lost by going around the posted guards: the best lane left paid less than the lane they shut. */
+/** The best lane left was called, and the lane the posted guards shut would have paid this much more. */
 fun detourCost(record: RoundRecord): Int {
     val call = record.outcome.call ?: return 0
     val guarded = record.state.alert ?: return 0
     if (!record.state.isDuel || call.lane == guarded || !record.outcome.taken || !isBestLane(record)) return 0
-    val there = Call(guarded, call.play)
-    if (resolve(record.state, record.scene, there).taken) return 0
-    return maxOf(0, resolve(record.state.copy(alert = null), record.scene, there).points - record.outcome.points)
+    return maxOf(0, bestIn(record.state.copy(alert = null), record.scene, guarded) - record.outcome.points)
 }
-
-/** The previous player earns a stop when their guards cost points, whether you ran into them or had to go around. */
-fun guardsPaidOff(record: RoundRecord) = stoppedByTrap(record) || detourCost(record) > 0
 
 /** You ran straight into the guards the previous player posted, and won. */
 fun beatTheTrap(record: RoundRecord) =
@@ -75,7 +70,7 @@ fun explain(record: RoundRecord): String {
     val detour = detourCost(record)
     return when {
         stoppedByTrap(record) -> "$SQUAD against ${record.outcome.view!!.defenders}. Without those $TRAP_GUARDS guards it was yours."
-        detour > 0 -> "But ${record.state.trap!!.owner}'s guards cost you $detour in lane ${record.state.alert!! + 1}."
+        detour > 0 -> "Without ${record.state.trap!!.owner}'s $TRAP_GUARDS guards, lane ${record.state.alert!! + 1} paid $detour more."
         else -> explain(record.outcome)
     }
 }
@@ -95,9 +90,15 @@ fun explain(outcome: Outcome): String {
     }
 }
 
-/** What every lane would have paid on this call, with the same play. */
+/** What every lane would have paid on this call, with the same play. The play of the last call is there for any lane. */
 fun lanePayoffs(record: RoundRecord): List<Int> =
-    (0 until LANES).map { resolve(record.state, record.scene, Call(it, record.outcome.call?.play)).points }
+    (0 until LANES).map {
+        resolve(
+            record.state,
+            record.scene,
+            Call(it, record.scene.lastPlay ?: record.outcome.call?.play)
+        ).points
+    }
 
 /** Winning the fight is not the same as choosing the best lane. Judged on this call alone, since later calls are unknown. */
 fun isBestLane(record: RoundRecord): Boolean = record.outcome.points == lanePayoffs(record).max()
@@ -105,27 +106,34 @@ fun isBestLane(record: RoundRecord): Boolean = record.outcome.points == lanePayo
 fun judgement(record: RoundRecord): String {
     val payoffs = lanePayoffs(record)
     val best = payoffs.indices.maxBy { payoffs[it] }
+    val how = howToTake(record.state, record.scene, best)
     return when {
         isBestLane(record) && wasUnneeded(record) -> "Best lane. It did not need ${record.outcome.call!!.play!!.title}."
         detourCost(record) > 0 -> "Best lane left: ${record.state.trap!!.owner} had closed lane ${record.state.alert!! + 1}."
         isBestLane(record) -> "Best lane: nothing else paid more."
-        record.outcome.taken -> "Wrong lane: lane ${best + 1} paid ${payoffs[best]}."
-        else -> "Lane ${best + 1} was open for ${payoffs[best]}."
+        record.outcome.taken -> "Wrong lane: lane ${best + 1} paid ${payoffs[best]}$how."
+        else -> "Lane ${best + 1} was open for ${payoffs[best]}$how."
     }
 }
+
+/** Names the play of the last call if [lane] cannot be taken without it. */
+private fun howToTake(state: MatchState, scene: Scene, lane: Int): String =
+    scene.lastPlay?.takeIf { !resolve(state, scene, Call(lane)).taken }?.let { " with ${it.title}" } ?: ""
 
 /** What the seventh tap did to the next player. */
 fun trapVerdict(scene: Scene, lane: Int?): String {
     if (lane == null) return "No guards posted. The next player is lucky."
     val cost = trapCost(scene, lane)
-    val best = bestLane(MatchState(round = ROUNDS - 1), scene)
-    return if (cost > 0) "Good read. That takes $cost points off the table." else "They will walk past it: lane ${best + 1} still pays ${scene.lanes[best].value}."
+    val wanted = wantedLane(scene)
+    val how = howToTake(MatchState(round = ROUNDS - 1), scene, wanted)
+    return if (cost > 0) "Good read: it was their best lane$how. That takes $cost points away."
+    else "They will walk past it: lane ${wanted + 1} pays ${scene.lanes[wanted].value}$how."
 }
 
-/** A play was spent on a lane that paid the same without it. */
+/** One of the three plays was spent on a lane that paid the same without it. The play of the last call costs nothing. */
 fun wasUnneeded(record: RoundRecord): Boolean {
     val call = record.outcome.call ?: return false
-    return call.play != null && record.outcome.taken && resolve(
+    return call.play != null && record.scene.lastPlay == null && record.outcome.taken && resolve(
         record.state,
         record.scene,
         call.copy(play = null)

@@ -4,8 +4,11 @@ import kotlinx.browser.localStorage
 import kotlinx.browser.window
 import kotlin.js.Date
 
-/** [stops] counts the next players this one stopped with posted guards. */
-data class Entry(val name: String, val rating: Int, val at: Double, val stops: Int = 0)
+/**
+ * What the posted guards did to the players who came next: [stops] ran into them and lost the call,
+ * [detours] took the best lane left, which paid less.
+ */
+data class Entry(val name: String, val rating: Int, val at: Double, val stops: Int = 0, val detours: Int = 0)
 
 /** Connects windows of the same browser. No server and no network. */
 object Link {
@@ -50,10 +53,12 @@ object Store {
     fun add(entry: Entry) = write((today() + entry).sortedWith(ORDER).take(SIZE))
 
     /** The newest score under these initials gets the credit. */
-    fun creditStop(name: String) {
+    fun creditGuards(name: String, stopped: Boolean) {
         val rows = today()
         val newest = rows.filter { it.name == name }.maxByOrNull { it.at } ?: return
-        write(rows.map { if (it == newest) it.copy(stops = it.stops + 1) else it })
+        write(rows.map {
+            if (it != newest) it else if (stopped) it.copy(stops = it.stops + 1) else it.copy(detours = it.detours + 1)
+        })
     }
 
     fun clear() = write(emptyList())
@@ -66,9 +71,10 @@ object Store {
         val name = (row?.name as? String)?.takeIf { it.length == 3 } ?: return null
         val rating = (row.rating as? Number)?.toInt()?.takeIf { it in 1..1000 } ?: return null
         val at = (row.at as? Number)?.toDouble() ?: return null
-        val stops = (row.stops as? Number)?.toInt()?.coerceAtLeast(0) ?: 0
-        return Entry(name, rating, at, stops)
+        return Entry(name, rating, at, count(row.stops), count(row.detours))
     }
+
+    private fun count(value: dynamic) = (value as? Number)?.toInt()?.coerceAtLeast(0) ?: 0
 
     private fun write(entries: List<Entry>) {
         fallback = entries
@@ -79,6 +85,7 @@ object Store {
                 row.rating = entry.rating
                 row.at = entry.at
                 row.stops = entry.stops
+                row.detours = entry.detours
                 row
             }
             localStorage.setItem(key(), JSON.stringify(rows.toTypedArray()))

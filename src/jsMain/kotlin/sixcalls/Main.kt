@@ -200,9 +200,9 @@ class Game(private val fixedSeed: Int?, private val idleMs: Double) {
             state.round == 0 -> "Tap a lane where your 5 beats their guards. Ties go to red."
             state.round == 1 -> "Backup counts if it arrives first or with you." + if (state.alert != null) " Red adds 1 guard where you just were." else ""
             state.round == 2 -> "Plays below work once each. Tap one, then a lane."
-            state.isDuel -> "Last call. ${state.trap!!.ownerTitle} posted $TRAP_GUARDS guards in lane ${state.trap.lane + 1}."
-            state.round == ROUNDS - 1 && state.plays.isNotEmpty() -> "Last call. Unused plays are worth nothing."
-            state.round == ROUNDS - 1 -> "Last call."
+            state.isDuel -> "Last call, with ${session.scene.lastPlay!!.title}. ${state.trap!!.ownerTitle} posted $TRAP_GUARDS guards in lane ${state.trap.lane + 1}."
+            state.round == ROUNDS - 1 -> "Last call. It comes with ${session.scene.lastPlay!!.title}, whatever you used before."
+            state.round == ROUNDS - 2 && state.plays.isNotEmpty() -> "One second decides it now. Your own plays end after this call."
             state.round == ROUNDS - 2 -> "From here on, one second decides it. Check the times."
             state.alert != null -> "They expect you in lane ${state.alert + 1}, so it has 1 more guard."
             else -> "Tap a lane."
@@ -230,6 +230,8 @@ class Game(private val fixedSeed: Int?, private val idleMs: Double) {
         play = null
         enter(Phase.TRAP)
         el("message").textContent = "This is their last call. Post $TRAP_GUARDS red guards in the lane they will want."
+        el("theirs").textContent =
+            next.scenes.last().lastPlay!!.let { "They will have ${it.title}: ${it.effect.lowercase()}." }
         drawTrap()
         publish()
     }
@@ -261,7 +263,7 @@ class Game(private val fixedSeed: Int?, private val idleMs: Double) {
     }
 
     private fun toggle(option: Play) {
-        if (phase != Phase.DECIDE || option !in session.state.plays) return
+        if (phase != Phase.DECIDE || option !in session.plays) return
         play = if (play == option) null else option
         drawBoard()
         publish()
@@ -319,7 +321,8 @@ class Game(private val fixedSeed: Int?, private val idleMs: Double) {
             if (record.outcome.taken) Sound.taken() else Sound.held()
             buzz(if (record.outcome.taken) 40 else 120)
             drawStatus()
-            if (guardsPaidOff(record)) Store.creditStop(record.state.trap!!.by)
+            val stopped = stoppedByTrap(record)
+            if (stopped || detourCost(record) > 0) Store.creditGuards(record.state.trap!!.by, stopped)
         }
     }
 
@@ -344,7 +347,7 @@ class Game(private val fixedSeed: Int?, private val idleMs: Double) {
             )
         }
         playButtons.forEach { (option, button) ->
-            button.disabled = option !in state.plays
+            button.disabled = option !in session.plays
             button.setAttribute("aria-pressed", "${play == option}")
         }
     }

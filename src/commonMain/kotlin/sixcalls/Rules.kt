@@ -13,7 +13,11 @@ data class Lane(
     val travel: Int,
 )
 
-data class Scene(val lanes: List<Lane>)
+/**
+ * [lastPlay] is printed on the last board only. Whoever makes the last call has that play there and no other,
+ * so the player who guards it knows exactly what the next player can do.
+ */
+data class Scene(val lanes: List<Lane>, val lastPlay: Play? = null)
 
 enum class Play(val title: String, val effect: String) {
     SPRINT("Sprint", "Arrive 2s sooner"),
@@ -90,7 +94,7 @@ fun viewLane(state: MatchState, scene: Scene, lane: Int, play: Play?): LaneView 
 /** You take a lane when you arrive with more players than the rivals have there. A null call is a missed clock. */
 fun resolve(state: MatchState, scene: Scene, call: Call?): Outcome {
     if (call == null) return Outcome(null, null, taken = false, points = 0)
-    require(call.play == null || call.play in state.plays) { "${call.play} was already used" }
+    require(call.play == null || call.play in playsFor(state, scene)) { "${call.play} does not work here" }
     val view = viewLane(state, scene, call.lane, call.play)
     val taken = SQUAD > view.defenders
     return Outcome(call, view, taken, if (taken) view.value else 0)
@@ -104,5 +108,14 @@ fun advance(state: MatchState, outcome: Outcome) = MatchState(
     trap = state.trap,
 )
 
-fun legalCalls(state: MatchState): List<Call> =
-    (0 until LANES).flatMap { lane -> listOf(Call(lane)) + state.plays.map { Call(lane, it) } }
+/** Your own unused plays, or the one that comes with the last call. */
+fun playsFor(state: MatchState, scene: Scene): Set<Play> = scene.lastPlay?.let { setOf(it) } ?: state.plays
+
+fun legalCalls(state: MatchState, scene: Scene): List<Call> =
+    (0 until LANES).flatMap { lane -> listOf(Call(lane)) + playsFor(state, scene).map { Call(lane, it) } }
+
+/** The most [lane] can pay right now, with or without a play that works here. */
+fun bestIn(state: MatchState, scene: Scene, lane: Int): Int = maxOf(
+    resolve(state, scene, Call(lane)).points,
+    playsFor(state, scene).maxOfOrNull { resolve(state, scene, Call(lane, it)).points } ?: 0,
+)

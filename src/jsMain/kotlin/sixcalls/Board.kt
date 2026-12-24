@@ -77,12 +77,7 @@ class Board {
         val settled = if (phase == Phase.RESOLVE) before(session) else session
         fillPips(el("boardpips"), settled)
         say("boardscore", "${settled.state.points}")
-        val plays = el("boardplays")
-        plays.textContent = ""
-        Play.entries.forEach { play ->
-            val style = if (play !in settled.state.plays) "used" else if (play == feed?.play) "ready" else ""
-            plays.appendChild(make("li", play.title, style))
-        }
+        showPlays(if (settled.state.finished) emptySet() else settled.plays, feed?.play)
         val ratings = Store.today().map { it.rating }
         stakes = when {
             settled.state.finished -> ""
@@ -96,6 +91,14 @@ class Board {
             }
         }
         if (phase == Phase.RESULT) fillResult(session, ratings)
+    }
+
+    private fun showPlays(left: Set<Play>, ready: Play?) {
+        val plays = el("boardplays")
+        plays.textContent = ""
+        Play.entries.forEach { play ->
+            plays.appendChild(make("li", play.title, if (play !in left) "used" else if (play == ready) "ready" else ""))
+        }
     }
 
     /** The score the crowd has seen so far, while the newest call is still being fought. */
@@ -192,7 +195,7 @@ class Board {
         val left = "Next in line: this will be your last call."
         if (trap == null) caption(
             "Now stop the next player!",
-            "One tap posts $TRAP_GUARDS red guards on their last call.",
+            scene.lastPlay!!.let { "$TRAP_GUARDS red guards, one tap. They will have ${it.title}: ${it.effect.lowercase()}." },
             left,
             "lost"
         )

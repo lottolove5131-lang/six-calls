@@ -41,7 +41,7 @@ data class Feed(
     }
 
     companion object {
-        private const val VERSION = "six2"
+        private const val VERSION = "six3"
 
         /** Null for anything that is not a complete, legal feed. */
         fun decode(line: String): Feed? = try {

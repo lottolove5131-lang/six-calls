@@ -56,19 +56,40 @@ const val LONGEST_TRAVEL = 6
 /** One time in this many, a later call is as simple as it looks. Otherwise the call number would give the trap away. */
 private const val HONEST_ONE_IN = 4
 
+/** One time in this many, the next player's play changes nothing. Otherwise first sight would always be wrong. */
+private const val PLAIN_ONE_IN = 5
+
 private fun generateScene(dice: Dice, round: Int): Scene {
     val honest = round >= 2 && dice.next(1, HONEST_ONE_IN) == 1
+    val last = if (round == ROUNDS - 1) LastCall(dice) else null
     while (true) {
         val values = dice.shuffle(listOf(100, 200, 300))
-        val scene = Scene(values.map { generateLane(dice, it, round) })
-        if (alwaysPlayable(
+        val scene = Scene(values.map { generateLane(dice, it, round) }, last?.play)
+        // The quick checks come first: most drawings fail one of them.
+        val shape = if (honest) looksRightAndIs(scene, round) else fitsTheCurve(scene, round)
+        if (shape && (last == null || last.fits(scene) && trapIsAChoice(scene)) && alwaysPlayable(
                 scene,
                 round
-            ) && (round < ROUNDS - 1 || trapIsAChoice(scene)) && (if (honest) looksRightAndIs(
-                scene,
-                round
-            ) else fitsTheCurve(scene, round))
+            )
         ) return scene
+    }
+}
+
+/**
+ * What kind of read the seventh tap asks for, settled before any lane is drawn. Mostly the lane that is best
+ * at first sight is the wrong one to guard, because the next player has a play for a better one.
+ */
+private class LastCall(dice: Dice) {
+    private val plain = dice.next(1, PLAIN_ONE_IN) == 1
+    val play = if (plain || dice.next(1, 2) == 1) Play.SPRINT else Play.FEINT
+    private val prize = if (dice.next(1, 2) == 1) 200 else 300
+
+    fun fits(scene: Scene): Boolean {
+        val wanted = wantedLane(scene)
+        return scene.lanes[wanted].value == prize && (wanted == bestLane(
+            MatchState(round = ROUNDS - 1),
+            scene
+        )) == plain
     }
 }
 
@@ -89,14 +110,17 @@ fun possibleStates(round: Int): List<MatchState> =
             if (round == ROUNDS - 1) possibleTraps.filterNotNull()
                 .map { MatchState(round = round, alert = it.lane, trap = it) } else emptyList()
 
-/** However the match has gone so far, at least one lane can be taken without a play. */
+/** However the match has gone so far, at least one lane can be taken without spending a play of your own. */
 fun alwaysPlayable(scene: Scene, round: Int): Boolean = possibleStates(round).all { state ->
-    (0 until LANES).any { resolve(state, scene, Call(it)).taken }
+    (0 until LANES).any { bestIn(state.copy(plays = emptySet()), scene, it) > 0 }
 }
 
-private fun mostPoints(state: MatchState, scene: Scene) = resolve(state, scene, Call(bestLane(state, scene))).points
+private fun mostPoints(state: MatchState, scene: Scene) = (0 until LANES).maxOf { bestIn(state, scene, it) }
 
-/** Points that two guards in [lane] take away from the best call the next player can make without a play. */
+/** The lane worth most to the next player on their last call, with the play they will have there. */
+fun wantedLane(scene: Scene): Int = (0 until LANES).maxBy { bestIn(MatchState(round = ROUNDS - 1), scene, it) }
+
+/** Points that two guards in [lane] take away from the best last call the next player can make. */
 fun trapCost(scene: Scene, lane: Int): Int {
     val last = MatchState(round = ROUNDS - 1)
     return mostPoints(last, scene) - mostPoints(last.copy(alert = lane, trap = Trap(lane)), scene)

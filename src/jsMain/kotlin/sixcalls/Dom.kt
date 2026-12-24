@@ -32,6 +32,8 @@ fun fillPips(list: Element, session: Session) {
     }
 }
 
+private fun counted(times: Int, what: String) = if (times == 0) "" else if (times == 1) "1 $what" else "$times ${what}s"
+
 fun fillTop(list: Element, fresh: Entry? = null) {
     list.textContent = ""
     val entries = Store.today()
@@ -42,7 +44,11 @@ fun fillTop(list: Element, fresh: Entry? = null) {
             make("span", "${index + 1}"),
             make("span", entry.name),
             make("span", "${entry.rating}"),
-            make("small", if (entry.stops == 0) "" else if (entry.stops == 1) "1 stop" else "${entry.stops} stops")
+            make(
+                "small",
+                listOf(counted(entry.stops, "stop"), counted(entry.detours, "detour")).filter { it.isNotEmpty() }
+                    .joinToString()
+            )
         )
         list.appendChild(row)
     }

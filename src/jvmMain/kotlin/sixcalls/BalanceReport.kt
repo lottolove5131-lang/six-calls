@@ -15,8 +15,8 @@ fun main(args: Array<String>) {
     }
     val dice = Dice(7)
     val random = generated.map { match ->
-        playOut(match.scenes) { state, _ ->
-            legalCalls(state).let {
+        playOut(match.scenes) { state, scene ->
+            legalCalls(state, scene).let {
                 it[dice.next(
                     0,
                     it.lastIndex
@@ -31,20 +31,25 @@ fun main(args: Array<String>) {
     println("The seventh tap, 2 guards against the next player's last call. How often each habit finds the most damaging lane:")
     printTraps("The 300 lane", generated) { scene -> (0 until LANES).maxBy { scene.lanes[it].value } }
     printTraps("The emptiest lane", generated) { scene -> emptiestLane(MatchState(round = ROUNDS - 1), scene) }
-    printTraps("The lane you would call", generated) { scene -> bestLane(MatchState(round = ROUNDS - 1), scene) }
+    printTraps("Best lane, their play ignored", generated) { scene -> bestLane(MatchState(round = ROUNDS - 1), scene) }
+    printTraps("Best lane with their play", generated, ::wantedLane)
     printTraps("Any lane at random", generated) { dice.next(0, LANES - 1) }
-    println("How often well-placed guards earn a stop, by how the next player makes the last call:")
-    printStops("Reads the board", generated) { state, scene -> bestLane(state, scene) }
-    printStops("Always the 300 lane", generated) { _, scene -> (0 until LANES).maxBy { scene.lanes[it].value } }
-    printStops("Taps at random", generated) { _, _ -> dice.next(0, LANES - 1) }
+    println("What well-placed guards do, by how the next player makes the last call:")
+    printStops("Finds the best lane left", generated) { state, scene ->
+        legalCalls(state, scene).maxBy { resolve(state, scene, it).points }
+    }
+    printStops("Always the 300 lane", generated) { _, scene ->
+        Call((0 until LANES).maxBy { scene.lanes[it].value }, scene.lastPlay)
+    }
+    printStops("Taps at random", generated) { _, scene -> Call(dice.next(0, LANES - 1), scene.lastPlay) }
     val costs =
         generated.groupingBy { match -> (0 until LANES).maxOf { trapCost(match.scenes.last(), it) } }.eachCount()
             .toSortedMap()
     println("  Points the best placement takes away: " + costs.entries.joinToString { (cost, count) -> "$cost in ${count * 100 / matches}%" })
     val guards = generated.groupingBy { match ->
-        match.scenes.last().let { it.lanes[bestLane(MatchState(round = ROUNDS - 1), it)].guards }
+        match.scenes.last().let { it.lanes[wantedLane(it)].guards }
     }.eachCount().toSortedMap()
-    println("  Guards already in the best lane: " + guards.entries.joinToString { (size, count) -> "$size in ${count * 100 / matches}%" })
+    println("  Guards already in the wanted lane: " + guards.entries.joinToString { (size, count) -> "$size in ${count * 100 / matches}%" })
 }
 
 private fun printTraps(label: String, generated: List<Match>, choose: (Scene) -> Int) {
@@ -55,19 +60,18 @@ private fun printTraps(label: String, generated: List<Match>, choose: (Scene) ->
     println("  %-28s %5.1f%%".format(label, right * 100.0 / generated.size))
 }
 
-private fun printStops(label: String, generated: List<Match>, choose: (MatchState, Scene) -> Int) {
+private fun printStops(label: String, generated: List<Match>, choose: (MatchState, Scene) -> Call) {
     val records = generated.map { match ->
         val scene = match.scenes.last()
-        val lane = bestLane(MatchState(round = ROUNDS - 1), scene)
+        val lane = wantedLane(scene)
         val state = MatchState(round = ROUNDS - 1, alert = lane, trap = Trap(lane))
-        RoundRecord(state, scene, resolve(state, scene, Call(choose(state, scene))), 0)
+        RoundRecord(state, scene, resolve(state, scene, choose(state, scene)), 0)
     }
     val met = records.count(::stoppedByTrap) * 100.0 / records.size
     val around = records.count { detourCost(it) > 0 } * 100.0 / records.size
     println(
-        "  %-28s %5.1f%%  (ran into them %.1f%%, went around for less %.1f%%)".format(
+        "  %-28s stop %5.1f%%, detour %5.1f%%".format(
             label,
-            met + around,
             met,
             around
         )

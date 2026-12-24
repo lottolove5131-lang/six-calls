@@ -22,7 +22,7 @@ class FeedTest {
                 assertEquals(session.state, copy.state)
                 assertEquals(session.records, copy.records)
                 if (session.state.finished) break
-                val options = legalCalls(session.state) + null
+                val options = legalCalls(session.state, session.scene) + null
                 session.submit(options[dice.next(0, options.lastIndex)], dice.next(0, 8000))
             }
         }
@@ -33,19 +33,20 @@ class FeedTest {
         val broken = listOf(
             "",
             "six1",
+            "six2|a|DECIDE|0|1|-||-",
             "Playing now",
             "six0|a|DECIDE|0|1|-|",
-            "six2|a|NOPE|0|1|-||-",
-            "six2|a|DECIDE|-5|1|-||-",
-            "six2|a|DECIDE|x|1|-||-",
-            "six2|a|DECIDE|0|1|9||-",
-            "six2|a|DECIDE|0|1|-|7-:10|-",
-            "six2|a|DECIDE|0|1|-|0-|-",
-            "six2|a|DECIDE|0|1|-|x:1,x:1,x:1,x:1,x:1,x:1,x:1|-",
-            "six2|a|DECIDE|0|1|-||",
-            "six2|a|DECIDE|0|1|-||3ACE",
-            "six2|a|DECIDE|0|1|-||1<b>",
-            "six2|a|DECIDE|0|1|-||1ACES",
+            "six3|a|NOPE|0|1|-||-",
+            "six3|a|DECIDE|-5|1|-||-",
+            "six3|a|DECIDE|x|1|-||-",
+            "six3|a|DECIDE|0|1|9||-",
+            "six3|a|DECIDE|0|1|-|7-:10|-",
+            "six3|a|DECIDE|0|1|-|0-|-",
+            "six3|a|DECIDE|0|1|-|x:1,x:1,x:1,x:1,x:1,x:1,x:1|-",
+            "six3|a|DECIDE|0|1|-||",
+            "six3|a|DECIDE|0|1|-||3ACE",
+            "six3|a|DECIDE|0|1|-||1<b>",
+            "six3|a|DECIDE|0|1|-||1ACES",
         )
         for (line in broken) assertNull(Feed.decode(line), line)
     }
@@ -57,7 +58,7 @@ class FeedTest {
             val session = Session(match)
             var place = placeStillPossible(session, listOf(980, 700, 400, 100))
             while (!session.state.finished) {
-                val options = legalCalls(session.state)
+                val options = legalCalls(session.state, session.scene)
                 session.submit(options[dice.next(0, options.lastIndex)], 4000)
                 place = placeStillPossible(session, listOf(980, 700, 400, 100))
             }
