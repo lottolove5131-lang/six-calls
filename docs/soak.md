@@ -1,6 +1,6 @@
 # Soak test: 60 matches in a row
 
-One browser, the game and the crowd screen open side by side at 1920 x 1080, 23 minutes without a pause. Six ways of playing take turns: always the same lane (three variants), one play after another, random, and a player who reads the board correctly.
+One browser, the game and the crowd screen open side by side at 1920 x 1080, 23.1 minutes without a pause. Six ways of playing take turns: always the same lane (three variants), one play after another, random, and a player who reads the board correctly.
 
 Problems found by the checks: **0**
 
@@ -8,7 +8,7 @@ What is checked on every call: the crowd screen shows the same verdict as the ga
 
 ## The last player's guards
 
-39 of the finished matches were played against guards posted by the match before. The guards decided the last call in 1 of them. Whenever the player who posted them was in the top 10, the test checked that their saved "stop" count went up by one after a stop (1 times) and stayed the same otherwise.
+39 of the finished matches were played against guards posted by the match before. In 20 of them the guards cost the next player points, either because they ran into them or because they had to go around. Whenever the player who posted them was in the top 10, the test checked that their saved "stop" count went up by one after a stop (15 times) and stayed the same otherwise.
 
 ## Broken on purpose
 
@@ -25,14 +25,14 @@ What is checked on every call: the crowd screen shows the same verdict as the ga
 | Two damaged rows added to saved scores | 1 |
 | Game window closed and reopened mid-match | 1 |
 
-When the game disappears mid-match, the crowd screen has to drop the match and return to the top 10. When the crowd screen is reopened mid-match, it has to pick the match up again; it took 31, 14, 12, 36, 12, 12 ms after the page had loaded. Damaged saved scores are skipped: the undamaged rows stay, and new scores are still saved.
+When the game disappears mid-match, the crowd screen has to drop the match and return to the top 10. When the crowd screen is reopened mid-match, it has to pick the match up again; it took 16, 18, 17, 65, 17, 11 ms after the page had loaded. Damaged saved scores are skipped: the undamaged rows stay, and new scores are still saved.
 
 ## Speed
 
 | Measure | Calls | Middle value | Slowest |
 |---|---|---|---|
-| Key press until the lane is seen to react | 315 | 8 ms | 177 ms |
-| Verdict in the game until the crowd screen shows it | 331 | 3 ms | 33 ms |
+| Key press until the lane is seen to react | 315 | 8 ms | 320 ms |
+| Verdict in the game until the crowd screen shows it | 331 | 3 ms | 30 ms |
 
 Left alone on the result screen, the game went back to the start screen by itself after 9.5 to 10.1 seconds (10 times).
 
@@ -42,22 +42,22 @@ Memory in use after a forced clean-up, at the end of a match:
 
 | Match | Minute | Game | Crowd screen |
 |---|---|---|---|
-| 1 | 0.4 | 3.1 MB | 2.5 MB |
-| 10 | 3.7 | 3.3 MB | 2.6 MB |
-| 20 | 7.6 | 3.3 MB | 2.6 MB |
-| 30 | 11.5 | 3.3 MB | 2.7 MB |
-| 40 | 15.5 | 3.3 MB | 2.8 MB |
-| 50 | 19.1 | 2.6 MB | 2.8 MB |
-| 60 | 23 | 3.3 MB | 2.8 MB |
+| 1 | 0.4 | 3.1 MB | 2.4 MB |
+| 10 | 3.7 | 3.3 MB | 2.7 MB |
+| 20 | 7.7 | 3.3 MB | 2.6 MB |
+| 30 | 11.6 | 3.3 MB | 2.6 MB |
+| 40 | 15.6 | 3.3 MB | 2.8 MB |
+| 50 | 19.2 | 2.6 MB | 2.8 MB |
+| 60 | 23.1 | 3.3 MB | 2.8 MB |
 
-Average of matches 1 to 10: game 3196 KB, crowd 2598 KB. Matches 51 to 60: game 3177 KB, crowd 2823 KB.
+Average of matches 1 to 10: game 3223 KB, crowd 2604 KB. Matches 51 to 60: game 3186 KB, crowd 2793 KB.
 
 | At the end of each match, lowest to highest | Game | Crowd screen |
 |---|---|---|
 | Repeating timers | 1 to 1 | 0 to 0 |
 | One-shot timers waiting | 0 to 0 | 0 to 0 |
 | Event listeners | 50 to 50 | 16 to 16 |
-| Page elements | 441 to 594 | 274 to 348 |
+| Page elements | 442 to 600 | 274 to 354 |
 
 ## What this does not show
 

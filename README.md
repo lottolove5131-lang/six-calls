@@ -38,7 +38,7 @@ Then open `http://localhost:8080/`.
 2. Red backup counts if it arrives before you or at the same time.
 3. Red adds 1 guard in the lane you just called.
 4. Three plays, one use each: Sprint (arrive 2s sooner), Feint (2 guards leave), Double (points ×2).
-5. After your sixth call you see the next player's last board and post 2 guards in one lane. If your guards cost them points, today's top 10 shows a "stop" next to your initials. It counts whether they ran into the guards or had to take a cheaper lane to go around them.
+5. After your sixth call you see the next player's last board and post 2 guards in one lane. If your guards cost them points, today's top 10 shows a "stop" next to your initials. It counts whether they ran into the guards or had to take a cheaper lane to go around them. If nobody taps within 8 seconds, no guards are posted and rule 3 applies.
 
 There are no dice in a call. The same calls on the same boards always give the same result, and the line under the board explains it with numbers that were on the screen.
 
