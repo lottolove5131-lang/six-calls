@@ -48,8 +48,19 @@ main > * { flex: none; }
 .standings .dare { color: var(--play); }
 .turncoat { display: none; background: var(--them); color: #fff; border-radius: 8px; padding: 8px 14px 10px; font-size: 34px; }
 [data-phase="trap"] { --steel: #EFD3CD; }
-.theirs { display: none; background: #fff; border: 3px solid var(--us); border-radius: 8px; padding: 4px 12px 6px; font: 700 clamp(21px, min(3.4vh, 5.4vw), 40px)/1.15 var(--cond); }
+.theirs { display: none; font: 700 clamp(19px, min(3.2vh, 5vw), 38px)/1.15 var(--cond); }
+.clues { display: none; gap: 4px; }
+.clues li { background: #fff; border-radius: 6px; padding: 3px 12px 5px; display: grid; grid-template-columns: 1fr auto 2.9em 3.2em 1.8em; gap: 12px; align-items: center; font: 600 clamp(17px, min(3vh, 4.6vw), 34px)/1.15 var(--cond); }
+.clues b { font-weight: 700; white-space: nowrap; }
+.clues em { font-style: normal; font-weight: 700; white-space: nowrap; text-align: right; }
+.clues strong { font-weight: 700; text-align: right; color: var(--us); }
+.dots { display: flex; gap: 4px; }
+.dots i { width: .6em; height: .6em; border-radius: 50%; border: 2px solid var(--ink); }
+.dots .on { background: var(--ink); }
+.stay { margin-top: 12px; font: 700 1.25em/1.2 var(--cond); }
+.lane.waited { border: 3px dashed var(--them); opacity: .75; }
 [data-phase="trap"] :is(.turncoat, .theirs) { display: block; }
+[data-phase="trap"] .clues { display: grid; }
 [data-phase="trap"] .plays { display: none; }
 .side { display: none; }
 
@@ -120,9 +131,10 @@ body:not([data-phase="attract"]) .intro { display: none; }
 .rating small { font-size: .3em; color: var(--ink-soft); }
 .verdict h2 { font-size: 36px; margin: 6px 0; }
 .tip { margin-top: 6px; }
-.calls { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
+.calls { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
 .calls li { background: var(--them); color: #fff; border-radius: 6px; padding: 6px 2px; text-align: center; font: 700 18px/1.1 var(--cond); }
 .calls li.won { background: var(--us); }
+.calls .seventh { outline: 3px solid var(--play); outline-offset: -3px; }
 .calls small { display: block; font-size: 14px; font-weight: 600; }
 .turning { margin-top: 10px; }
 .compare { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
