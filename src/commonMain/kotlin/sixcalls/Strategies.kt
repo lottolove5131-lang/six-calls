@@ -16,8 +16,8 @@ enum class Habit(val label: String, val choose: (MatchState, Scene) -> Call) {
     }),
 }
 
-fun playOut(scenes: List<Scene>, trap: Trap? = null, choose: (MatchState, Scene) -> Call?): Int {
-    var state = MatchState(trap = trap)
+fun playOut(scenes: List<Scene>, choose: (MatchState, Scene) -> Call?): Int {
+    var state = MatchState()
     while (!state.finished) {
         val scene = scenes[state.round]
         state = advance(state, resolve(state, scene, choose(state, scene)))

@@ -32,8 +32,6 @@ fun fillPips(list: Element, session: Session) {
     }
 }
 
-private fun counted(times: Int, what: String) = if (times == 0) "" else if (times == 1) "1 $what" else "$times ${what}s"
-
 fun fillTop(list: Element, fresh: Entry? = null) {
     list.textContent = ""
     val entries = Store.today()
@@ -46,10 +44,43 @@ fun fillTop(list: Element, fresh: Entry? = null) {
             make("span", "${entry.rating}"),
             make(
                 "small",
-                listOf(counted(entry.stops, "stop"), counted(entry.detours, "detour")).filter { it.isNotEmpty() }
-                    .joinToString()
+                listOf(
+                    if (entry.read.isEmpty()) "" else "read ${entry.read}",
+                    if (entry.fooled == 0) "" else "fooled ${entry.fooled}"
+                ).filter { it.isNotEmpty() }.joinToString()
             )
         )
         list.appendChild(row)
     }
+}
+
+/** The evidence for the seventh tap: which lane each pull points at now, and how often the rival went that way. */
+fun fillClues(list: Element, study: Study) {
+    list.textContent = ""
+    study.clues.forEach { clue ->
+        val row = make("li")
+        val dots = make("span", style = "dots")
+        dots.setAttribute("aria-hidden", "true")
+        repeat(clue.of) { dots.appendChild(make("i", style = if (it < clue.times) "on" else "")) }
+        row.append(
+            make("span", clue.pull.title.replaceFirstChar { it.uppercase() }),
+            dots,
+            make("b", "${clue.times} of ${clue.of}"),
+            make("em", "Lane ${clue.lane + 1}"),
+            make("strong", "+${clue.bonus}")
+        )
+        list.appendChild(row)
+    }
+}
+
+/** The six calls and the seventh tap. */
+fun fillCalls(list: Element, session: Session, read: Int, note: (RoundRecord) -> String) {
+    list.textContent = ""
+    fun tile(points: Int, won: Boolean, small: String) =
+        make("li", if (won) "+$points" else "0", if (won) "won" else "").also {
+            it.appendChild(make("small", small))
+            list.appendChild(it)
+        }
+    session.records.forEach { tile(it.outcome.points, it.outcome.taken, note(it)) }
+    tile(read, read > 0, if (read > 0) "Read" else "Not read").classList.add("seventh")
 }

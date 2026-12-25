@@ -68,11 +68,16 @@ class Arena(private val canvas: HTMLCanvasElement, private val calm: Boolean) {
                 waiting(lanes[lane].view).forEach { pawn(road, it, 0.0) }
                 plate(lanes[lane], lane, top, tall)
                 pen.globalAlpha = 1.0
-                if (record.outcome.view.let { it == null || ageMs >= if (calm) CALM_HOLD_MS else settledMs(it).toDouble() }) reveal(
-                    payoffs[lane],
-                    top,
-                    tall
-                )
+                if (record.outcome.view.let { it == null || ageMs >= if (calm) CALM_HOLD_MS else settledMs(it).toDouble() }) {
+                    val posted = record.state.posted
+                    if (posted == null) reveal(
+                        if (payoffs[lane] > 0) "Open: +${payoffs[lane]}" else "Red held it",
+                        payoffs[lane] > 0,
+                        top,
+                        tall
+                    )
+                    else if (lane == posted) reveal("Guards waited here", false, top, tall)
+                }
             }
         }
     }
@@ -113,7 +118,7 @@ class Arena(private val canvas: HTMLCanvasElement, private val calm: Boolean) {
                 ?.let { spotlight(road, it.x, settled, GOLD) }
         }
         if (outcome.call?.play == Play.SPRINT && marching) speedLines(road, shot.fighters.first().x, ageMs)
-        if (isBestLane(record) && !calm) confetti(
+        if (record.state.posted == null && isBestLane(record) && !calm) confetti(
             road,
             shot.fight,
             ageMs - begins,
@@ -202,16 +207,15 @@ class Arena(private val canvas: HTMLCanvasElement, private val calm: Boolean) {
         )
     }
 
-    /** What a lane nobody ran would have paid. */
-    private fun reveal(points: Int, top: Double, tall: Double) {
-        val open = points > 0
-        val wide = min(360.0, width * 0.24)
+    /** What a lane nobody ran would have paid, or whose guards stood there for nothing. */
+    private fun reveal(words: String, open: Boolean, top: Double, tall: Double) {
+        val wide = min(420.0, width * 0.24)
         val x = labelWidth + (width - labelWidth) / 2
         pen.fillStyle = if (open) BLUE else "#5E6F83"
         box(x - wide / 2, top + tall * 0.12, wide, tall * 0.76, 8.0)
         pen.fill()
         val size = min(56.0, tall * 0.5)
-        text(if (open) "Open: +$points" else "Red held it", x, top + tall / 2 + size * 0.34, size, "#FFFFFF")
+        text(words, x, top + tall / 2 + size * 0.34, size, "#FFFFFF")
     }
 
     private fun ground(road: Road, view: LaneView, flag: Double) {

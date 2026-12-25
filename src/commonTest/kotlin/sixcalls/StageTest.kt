@@ -7,8 +7,12 @@ class StageTest {
     private val records by lazy {
         matches.take(60).flatMap { match ->
             match.scenes.flatMapIndexed { round, scene ->
-                possibleStates(round).flatMap { state ->
-                    legalCalls(state, scene).map { RoundRecord(state, scene, resolve(state, scene, it), 0) }
+                (possibleAlerts(round).map { MatchState(round, it) } + MatchState(
+                    round,
+                    0,
+                    posted = 1
+                )).flatMap { state ->
+                    legalCalls(state).map { RoundRecord(state, scene, resolve(state, scene, it), 0) }
                 }
             }
         }
@@ -65,7 +69,7 @@ class StageTest {
             val call = record.outcome.call!!
             val without = resolve(record.state, record.scene, call.copy(play = null)).points
             val expected =
-                call.play != null && record.scene.lastPlay == null && record.outcome.taken && without == record.outcome.points
+                call.play != null && record.outcome.taken && without == record.outcome.points
             assertEquals(expected, wasUnneeded(record))
             if (expected && isBestLane(record)) assertTrue(call.play.title in judgement(record))
         }
@@ -73,14 +77,14 @@ class StageTest {
 
     @Test
     fun aWonFightCanStillBeTheWrongCall() {
-        val wrongWins = records.filter { it.outcome.taken && !isBestLane(it) }
+        val wrongWins = records.filter { it.state.posted == null && it.outcome.taken && !isBestLane(it) }
         assertTrue(wrongWins.isNotEmpty())
-        for (record in records) {
+        for (record in records.filter { it.state.posted == null }) {
             val best = (0 until LANES).maxOf {
                 resolve(
                     record.state,
                     record.scene,
-                    Call(it, record.scene.lastPlay ?: record.outcome.call!!.play)
+                    Call(it, record.outcome.call!!.play)
                 ).points
             }
             assertEquals(record.outcome.points == best, isBestLane(record))

@@ -52,7 +52,7 @@ let game = await openGame();
 const phase = (name, timeout = 20000) => game.waitForSelector(name.split(",").map((n) => `[data-phase=${n}]`).join(","), { timeout });
 const key = () => { const d = new Date(); return `six-calls/${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
 const stored = () => game.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? "[]").map((row) => `${row.name} ${row.rating}`), key());
-const credit = (name) => game.evaluate(([k, n]) => { try { return JSON.parse(localStorage.getItem(k) ?? "[]").filter((row) => row?.name === n).reduce(([a, b], row) => [a + (row.stops ?? 0), b + (row.detours ?? 0)], [0, 0]); } catch { return [-1, -1]; } }, [key(), name]);
+const fooled = (name) => game.evaluate(([k, n]) => { try { return JSON.parse(localStorage.getItem(k) ?? "[]").filter((row) => row?.name === n).reduce((sum, row) => sum + (row.fooled ?? 0), 0); } catch { return -1; } }, [key(), name]);
 const crowdRows = () => crowd.$$eval("#bigtop li:not(.none)", (items) => items.map((li) => `${li.children[1].textContent} ${li.children[2].textContent}`));
 async function memory(page) {
   const cdp = await context.newCDPSession(page);
@@ -70,24 +70,26 @@ async function freeze(page, ms) {
   await cdp.send("Page.setWebLifecycleState", { state: "active" });
   await cdp.detach();
 }
-/** What each lane pays right now, read from the labels a screen reader would speak. [play] is the text that names a play in hand. */
-async function board(play = "") {
+/** What each lane pays right now, read from the labels a screen reader would speak. */
+async function board() {
   const labels = await game.$$eval(".lane", (lanes) => lanes.map((lane) => lane.getAttribute("aria-label")));
   return labels.map((label) => {
     const [, points, guards, backup, at, us, travel] = label.match(/(\d+) points\. (\d+) guards\. (?:No backup|(\d+) backup in (\d+) seconds)\. \D*(\d+) arrive in (\d+)/).map(Number);
-    const waiting = /Feint/.test(play) ? Math.max(0, guards - 2) : guards;
-    const arrive = /Sprint/.test(play) ? Math.max(1, travel - 2) : travel;
-    return us > waiting + (backup && at <= arrive ? backup : 0) ? points : 0;
+    return us > guards + (backup && at <= travel ? backup : 0) ? points : 0;
   });
 }
+/** The evidence of the seventh tap as it stands on the screen. */
+const clues = () => game.$$eval("#clues li", (rows) => rows.map((row) => {
+  const [, times, of, lane, bonus] = row.textContent.match(/(\d) of (\d)Lane (\d)\+(\d+)$/).map(Number);
+  return { times, of, lane, bonus, dots: row.querySelectorAll(".on").length };
+}));
 const styles = {
   first: () => ["1"], middle: () => ["2"], last: () => ["3"],
   plays: (round) => (round < 3 ? ["qwe"[round], "123"[round]] : ["1"]),
   random: () => [["", "q", "w", "e"][Math.floor(Math.random() * 4)], "123"[Math.floor(Math.random() * 3)]].filter(Boolean),
-  reader: async (round) => {
-    const play = round === 5 ? await game.innerText(".play:not(:disabled)") : "";
-    const worth = await board(play);
-    return [play && (/Feint/.test(play) ? "w" : "q"), String(worth.indexOf(Math.max(...worth)) + 1)].filter(Boolean);
+  reader: async () => {
+    const worth = await board();
+    return [String(worth.indexOf(Math.max(...worth)) + 1)];
   },
 };
 const names = Object.keys(styles);
@@ -95,8 +97,11 @@ let expected = [];
 let sync = [];
 let resets = [];
 let delay = [];
-let posted = null;
-const duels = { faced: 0, stopped: 0, detoured: 0, beaten: 0, credited: 0 };
+/** Whoever finished a match, newest first. The seventh tap has to ask about the first of them whose match holds a question. */
+let line = [];
+/** Matches that were passed over. ReadTest's rule decides afterwards whether that was right: see skipped.json. */
+const skipped = [];
+const reads = { asked: 0, house: 0, right: 0, wrong: 0, untouched: 0, fooledCounted: 0, passedOver: 0 };
 const events = {};
 const note = (name) => { events[name] = (events[name] ?? 0) + 1; };
 const started = Date.now();
@@ -108,11 +113,11 @@ for (let match = 1; match <= Number(total); match++) {
   await phase("attract,result");
   if ((await game.getAttribute("body", "data-phase")) === "attract") await game.keyboard.press("Enter"); else await game.click("#again");
   await phase("count");
-  let interrupted = false;
+  let interrupted = false, gained = 0;
   for (let round = 0; round < 6; round++) {
     await phase("decide");
-    if (match % 10 === 3 && round === 2) { await game.reload(); note("game window reloaded mid-match"); interrupted = true; posted = null; }
-    if (match === 50 && round === 1) { await game.close(); game = await openGame(); note("game window closed and reopened mid-match"); interrupted = true; posted = null; }
+    if (match % 10 === 3 && round === 2) { await game.reload(); note("game window reloaded mid-match"); interrupted = true; }
+    if (match === 50 && round === 1) { await game.close(); game = await openGame(); note("game window closed and reopened mid-match"); interrupted = true; }
     if (interrupted) {
       await phase("attract");
       await crowd.waitForFunction(() => document.querySelector("#board").classList.contains("unattended"), null, { timeout: 6000 }).catch(() => expect(false, `match ${match}: crowd kept a dead match`));
@@ -131,19 +136,9 @@ for (let match = 1; match <= Number(total); match++) {
       await crowd.evaluate(() => { document.querySelector("#board").style.display = ""; });
       note("crowd window shrunk to nothing and restored mid-match");
     }
-    if (round === 5) {
-      const hint = await game.innerText("#message");
-      if (posted) duels.faced++;
-      expect(posted ? /^Last call, with (Sprint|Feint)\. /.test(hint) && hint.endsWith(` ${posted.by} posted 2 guards in lane ${posted.lane}.`) : !/posted/.test(hint), `match ${match}: guards should be ${JSON.stringify(posted)}, game says "${hint}"`);
-    }
-    let stubborn = false;
     const before = await game.innerText("#score");
-    const guard = round === 5 && posted && expected?.some((entry) => entry.row.startsWith(`${posted.by} `)) ? posted.by : null;
-    const credited = guard && await credit(guard);
     if (match % 20 === 11 && round === 4) note("clock allowed to run out"); else {
-      // Every fourth match walks into the guards with the play of the last call, so stops are exercised too.
-      stubborn = round === 5 && posted && match % 4 === 0;
-      const keys = stubborn ? [/Feint/.test(await game.innerText(".play:not(:disabled)")) ? "w" : "q", String(posted.lane)] : await styles[style](round);
+      const keys = await styles[style](round);
       for (const pressed of keys) await game.keyboard.press(pressed);
       await game.keyboard.press("2"); await game.keyboard.press("3");
     }
@@ -151,17 +146,6 @@ for (let match = 1; match <= Number(total); match++) {
     await game.waitForFunction(() => !/go!$/.test(document.querySelector("#message").textContent), null, { timeout: 6000 });
     const said = await game.innerText("#message");
     const heard = Date.now();
-    const held = /guards held!/.test(said);
-    const detour = /Without .* 2 guards, lane \d paid \d+ more/.test(said);
-    if (stubborn) expect(held, `match ${match}: walked into the guards, but the game says "${said}"`);
-    if (held) duels.stopped++;
-    if (detour) duels.detoured++;
-    if (guard) {
-      duels.credited += held || detour ? 1 : 0;
-      const now = await credit(guard);
-      expect(now[0] === credited[0] + (held ? 1 : 0) && now[1] === credited[1] + (detour ? 1 : 0), `match ${match}: ${guard} went from ${credited} to ${now} (stops, detours) after "${said}"`);
-    }
-    if (/^Beat .* guards!/.test(said)) duels.beaten++;
     await crowd.waitForFunction((line) => { const cue = document.querySelector("#cue").textContent.replace(/ \+\d+$/, ""); return cue && line.startsWith(cue); }, said, { timeout: 1500 })
       .then(() => sync.push(Date.now() - heard)).catch(async () => expect(false, `match ${match} call ${round + 1}: game says "${said}", crowd says "${await crowd.innerText("#cue")}"`));
     const pips = await game.locator("#pips li.won, #pips li.lost").count();
@@ -169,25 +153,49 @@ for (let match = 1; match <= Number(total); match++) {
   }
   if (!interrupted) {
     await phase("trap");
-    if (match % 8 === 0) { note("nobody posted guards before the clock ran out"); posted = null; } else {
-      const pays = await board(await game.innerText("#theirs"));
-      const lane = match % 2 ? pays.indexOf(Math.max(...pays)) + 1 : (match % 3) + 1;
+    const who = (await game.innerText("#turncoat")).match(/^Now read (.+)!$/)[1];
+    const place = line.indexOf(who);
+    if (line.length) expect(place >= 0, `match ${match}: asks about ${who}, who is not among ${line}`);
+    if (place > 0) {
+      const saved = await game.evaluate((k) => JSON.parse(localStorage.getItem(k)), `${key()}/games`);
+      skipped.push(...saved.slice(1, 1 + place).map((game) => ({ match, ...game })));
+      reads.passedOver += place;
+    }
+    reads.asked++;
+    if (who === "House") reads.house++;
+    const evidence = await clues();
+    expect(evidence.length === 3 && evidence.every((clue) => clue.dots === clue.times && clue.times <= clue.of), `match ${match}: evidence reads ${JSON.stringify(evidence)}`);
+    if (match % 8 === 0) { note("nobody made the seventh tap before the clock ran out"); reads.untouched++; } else {
+      const pick = match % 3 === 0 ? evidence[(match / 3) % 3] : [...evidence].sort((a, b) => b.times - a.times)[0];
+      const before = await fooled(who);
       await game.waitForTimeout(400);
-      await game.keyboard.press(String(lane)); await game.keyboard.press(String((lane % 3) + 1));
-      posted = { lane, by: "The last player" };
-      const verdict = await game.innerText("#message");
-      if (match % 2) expect(/^Good read/.test(verdict), `match ${match}: guarding their best lane was called "${verdict}"`);
-      await crowd.waitForFunction((n) => document.querySelector("#cue").textContent === `Lane ${n} is guarded!`, lane, { timeout: 1500 }).catch(() => expect(false, `match ${match}: crowd missed the guards`));
+      await game.keyboard.press(String(pick.lane)); await game.keyboard.press(String((pick.lane % 3) + 1));
+      await game.waitForFunction(() => /^You read|went to lane/.test(document.querySelector("#message").textContent), null, { timeout: 4000 });
+      const said = await game.innerText("#message");
+      const right = said.startsWith("You read");
+      gained = right ? Number(said.match(/\+(\d+)\./)[1]) : 0;
+      if (right) reads.right++; else reads.wrong++;
+      if (right) expect(gained === pick.bonus, `match ${match}: promised +${pick.bonus}, paid +${gained}`);
+      else expect(!said.includes(`went to lane ${pick.lane}!`), `match ${match}: tapped lane ${pick.lane}, but "${said}"`);
+      if (/^[A-Z]{3}$/.test(who) && before >= 0 && expected?.some((entry) => entry.row.startsWith(`${who} `))) {
+        const counted = await fooled(who);
+        expect(counted === before + (right ? 0 : 1), `match ${match}: ${who} fooled ${before} before and ${counted} after "${said}"`);
+        reads.fooledCounted += counted - before;
+      }
+      await crowd.waitForFunction((line) => { const cue = document.querySelector("#cue").textContent.replace(/ \+\d+$/, ""); return /read|went to/.test(cue) && line.startsWith(cue); }, said, { timeout: 1500 })
+        .catch(async () => expect(false, `match ${match}: game says "${said}", crowd says "${await crowd.innerText("#cue")}"`));
     }
     await phase("result");
     const rating = Number(await game.innerText("#rating"));
+    expect((await game.innerText("#calls .seventh")).startsWith(gained ? `+${gained}` : "0"), `match ${match}: the seventh tile does not show ${gained}`);
+    line.unshift("the last player");
     if (match === 25) { await game.evaluate((k) => localStorage.setItem(k, "{broken"), key()); expected = null; note("saved scores overwritten with garbage"); }
     if (match === 40) { await game.evaluate((k) => { const rows = JSON.parse(localStorage.getItem(k)); rows.push({ name: 5, rating: "x" }, null); localStorage.setItem(k, JSON.stringify(rows)); }, key()); note("two damaged rows added to saved scores"); }
     if (await game.locator("#entry.open").count()) {
       const name = String.fromCharCode(65 + (match % 26)) + "Q" + String.fromCharCode(65 + ((match * 7) % 26));
       await game.keyboard.type(name); await game.keyboard.press("Enter");
       await game.waitForFunction(() => document.querySelector("#saved").textContent !== "");
-      if (posted) posted.by = name;
+      line[0] = name;
       if (expected === null) expected = (await stored()).filter((row) => row !== `${name} ${rating}`).map((row) => ({ row, rating: Number(row.split(" ")[1]) }));
       expected = [...expected, { row: `${name} ${rating}`, rating }].sort((a, b) => b.rating - a.rating).slice(0, 10);
     }
@@ -213,12 +221,13 @@ for (let match = 1; match <= Number(total); match++) {
 delay.sort((a, b) => a - b);
 sync.sort((a, b) => a - b);
 const summary = {
-  matches: rows.length, minutes: rows.at(-1).minutes, problems, events, duels, autoResetMs: resets,
+  matches: rows.length, minutes: rows.at(-1).minutes, problems, events, reads, autoResetMs: resets,
   tapToResponseMs: { calls: delay.length, middle: Math.round(delay[delay.length >> 1]), worst: Math.round(delay.at(-1)) },
   crowdAgreesMs: { calls: sync.length, middle: sync[sync.length >> 1], worst: sync.at(-1) },
 };
 console.log(JSON.stringify(summary, null, 1));
 await writeFile(join(out, "soak.json"), JSON.stringify({ summary, rows }, null, 1));
+await writeFile(join(out, "skipped.json"), JSON.stringify(skipped, null, 1));
 await browser.close();
 server.close();
 process.exit(problems.length ? 1 : 0);

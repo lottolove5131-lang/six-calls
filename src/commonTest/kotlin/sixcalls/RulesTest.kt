@@ -54,13 +54,11 @@ class RulesTest {
     }
 
     @Test
-    fun theLastCallHasItsOwnPlayAndNoOther() {
-        val last = scene.copy(lastPlay = Play.SPRINT)
-        val spent = MatchState(round = ROUNDS - 1, plays = emptySet())
-        assertTrue(resolve(spent, last, Call(1, Play.SPRINT)).taken)
-        assertEquals(LANES * 2, legalCalls(spent, last).size)
-        val saved = MatchState(round = ROUNDS - 1)
-        assertFailsWith<IllegalArgumentException> { resolve(saved, last, Call(2, Play.FEINT)) }
+    fun postedGuardsAddToWhateverStandsThere() {
+        val state = MatchState(round = 3, alert = 0, posted = 0)
+        assertEquals(5, viewLane(state, scene, 0, null).guards)
+        assertEquals(3, viewLane(state, scene, 0, Play.FEINT).guards)
+        assertEquals(2, viewLane(state, scene, 1, null).guards)
     }
 
     @Test

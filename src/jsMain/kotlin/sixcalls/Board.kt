@@ -22,8 +22,9 @@ class Board {
     private var heardAt = Double.NEGATIVE_INFINITY
     private var stakes = ""
 
-    /** What waits for the next player, heard while nobody is playing. */
-    private var posted: Trap? = null
+    /** Who the next player can read, heard while nobody is playing. */
+    private var rival: String? = null
+    private var study: Study? = null
 
     private var puzzle = newPuzzle(0)
     private var puzzles = 0
@@ -47,7 +48,7 @@ class Board {
         val current = feed
         if (current != null && news.source != current.source && live(now)) return
         heardAt = now
-        if (news.phase == Phase.ATTRACT) posted = news.trap
+        if (news.phase == Phase.ATTRACT) rival = news.rival
         val started = now - news.ageMs
         if (current != null && current.copy(ageMs = news.ageMs) == news) {
             if (started - startedAt !in -DRIFT_MS..DRIFT_MS) startedAt = started
@@ -61,8 +62,10 @@ class Board {
             return
         }
         val samePhase = current != null && current.copy(ageMs = 0, play = null) == news.copy(ageMs = 0, play = null)
+        val asked = if (news.phase == Phase.TRAP) study(replayed!!, news.rival ?: return) ?: return else null
         feed = news
         session = replayed
+        study = asked
         if (!samePhase) startedAt = started
         if (replayed != null && news.phase != Phase.TRAP) refreshStatus(replayed, news.phase)
     }
@@ -77,7 +80,7 @@ class Board {
         val settled = if (phase == Phase.RESOLVE) before(session) else session
         fillPips(el("boardpips"), settled)
         say("boardscore", "${settled.state.points}")
-        showPlays(if (settled.state.finished) emptySet() else settled.plays, feed?.play)
+        showPlays(if (settled.state.finished) emptySet() else settled.state.plays, feed?.play)
         val ratings = Store.today().map { it.rating }
         stakes = when {
             settled.state.finished -> ""
@@ -107,7 +110,7 @@ class Board {
     }
 
     private fun fillResult(session: Session, ratings: List<Int>) {
-        val report = session.report()
+        val report = session.report(feed!!.read)
         say("boardrating", "${report.rating}")
         say("boardstyle", report.style.name)
         val place = ratings.count { it > report.rating } + 1
@@ -115,17 +118,7 @@ class Board {
             "boardplace",
             "${report.points} of ${report.perfect} points" + if (place <= Store.SIZE && report.rating > 0) ", #$place today" else ""
         )
-        val calls = el("boardcalls")
-        calls.textContent = ""
-        session.records.forEach { record ->
-            val item = make(
-                "li",
-                if (record.outcome.taken) "+${record.outcome.points}" else "0",
-                if (record.outcome.taken) "won" else ""
-            )
-            item.appendChild(make("small", if (isBestLane(record)) headline(record) else judgement(record)))
-            calls.appendChild(item)
-        }
+        fillCalls(el("boardcalls"), session, feed!!.read) { if (isBestLane(it)) headline(it) else judgement(it) }
     }
 
     private fun frame(now: Double) {
@@ -147,9 +140,10 @@ class Board {
                 val left = ceil((COUNT_IN_MS - age) / 1000).toInt().coerceAtLeast(1)
                 caption(
                     "New player in $left",
-                    session.match.trap?.let { "${it.ownerTitle} guards their last call." } ?: "Call it before they do.",
+                    "Call it before they do.",
                     stakes,
-                    "")
+                    ""
+                )
                 waiting(session, null, 10_000.0)
                 clock(0.0, 1.0)
             }
@@ -160,8 +154,9 @@ class Board {
                 caption(
                     "Which lane would you call?",
                     feed.play?.let { "${it.title} is on: ${it.effect.lowercase()}" } ?: RULE,
-                    lastVerdict(session, age) ?: stakes,
-                    "")
+                    lastVerdict(session, age) ?: habitsSoFar(session.records).ifEmpty { stakes },
+                    ""
+                )
                 waiting(session, feed.play, age)
                 clock(maxOf(0.0, limit - age), limit)
             }
@@ -174,7 +169,7 @@ class Board {
 
             Phase.TRAP -> {
                 screen("lanes")
-                trap(session.match, age)
+                read(study!!, feed.posted, age)
             }
 
             Phase.RESULT -> screen("result")
@@ -187,31 +182,33 @@ class Board {
         session.records.lastOrNull()?.takeIf { age < VERDICT_STAYS_MS }
             ?.let { "Call ${session.records.size}: ${judgement(it)}" }
 
-    /** The player has changed sides. The crowd sees the board the next player will face. */
-    private fun trap(match: Match, age: Double) {
-        val trap = match.trap
-        val state = MatchState(round = ROUNDS - 1, alert = trap?.lane, trap = trap)
-        val scene = match.scenes.last()
-        val left = "Next in line: this will be your last call."
-        if (trap == null) caption(
-            "Now stop the next player!",
-            scene.lastPlay!!.let { "$TRAP_GUARDS red guards, one tap. They will have ${it.title}: ${it.effect.lowercase()}." },
-            left,
-            "lost"
-        )
-        else caption("Lane ${trap.lane + 1} is guarded!", trapVerdict(scene, trap.lane), left, "lost")
-        arena.waiting(List(LANES) {
-            LaneScene(
-                viewLane(state, scene, it, null),
-                false,
-                "+$TRAP_GUARDS for the next player"
+    /** The player has changed sides. The crowd sees the same evidence and can shout the answer. */
+    private fun read(study: Study, posted: Int?, age: Double) {
+        val scenes = List(LANES) { LaneScene(study.view(it, posted), study.call.play == Play.DOUBLE, NEW_ON_BOARD) }
+        val next =
+            if (study.name == HOUSE) "House is a scripted player." else "Next in line: you will read this player."
+        if (posted == null) {
+            caption(
+                "Which lane did ${study.owner} pick?",
+                study.played() + study.clues.joinToString(". ") { "Lane ${it.lane + 1}, ${it.pull.short}: ${it.times} of ${it.of}, +${it.bonus}" },
+                next,
+                "lost"
             )
-        }, age)
-        if (trap == null) clock(maxOf(0.0, TRAP_MS - age), TRAP_MS.toDouble()) else clock(0.0, 1.0)
+            arena.waiting(scenes, age)
+            return clock(maxOf(0.0, TRAP_MS - age), TRAP_MS.toDouble())
+        }
+        clock(0.0, 1.0)
+        val record = study.guarded(posted)
+        arena.fighting(scenes, record, age)
+        val decided = if (calm) Arena.CALM_HOLD_MS else settledMs(record.outcome.view!!) - FIGHT_MS * 0.2
+        if (age < decided) caption("Guards in lane ${posted + 1}. Here they come!", "", next, "")
+        else caption(
+            study.headline(posted) + study.bonus(posted).let { if (it > 0) " +$it" else "" },
+            study.reason(),
+            next,
+            if (posted == study.call.lane) "won best" else "lost"
+        )
     }
-
-    private fun note(state: MatchState) =
-        if (state.isDuel) "+$TRAP_GUARDS from ${state.trap!!.owner}" else "+1: they expect you here"
 
     private fun waiting(session: Session, play: Play?, age: Double) {
         val state = session.state
@@ -219,7 +216,7 @@ class Board {
             LaneScene(
                 viewLane(state, session.scene, it, play),
                 play == Play.DOUBLE,
-                note(state)
+                NEW_ON_BOARD
             )
         }, age)
     }
@@ -237,7 +234,7 @@ class Board {
             age >= decided -> {
                 val mood = if (!record.outcome.taken) "lost" else if (isBestLane(record)) "won best" else "won"
                 val points = if (record.outcome.taken) " +${record.outcome.points}" else ""
-                caption(headline(record) + points, explain(record), judgement(record), mood)
+                caption(headline(record) + points, explain(record.outcome), judgement(record), mood)
             }
 
             call != null -> caption("Lane ${call.lane + 1}${call.play?.let { " with ${it.title}" } ?: ""}!",
@@ -252,7 +249,7 @@ class Board {
         if (turn < STANDINGS_MS) {
             say(
                 "bigdare",
-                posted?.let { "${it.ownerTitle} has posted $TRAP_GUARDS guards for whoever plays next." } ?: "")
+                rival?.let { name -> "Six calls, then one tap to read ${name.ifEmpty { "the last player" }}." } ?: "")
             return screen("standings")
         }
         val number = (age / (STANDINGS_MS + PUZZLE_MS + ANSWER_MS)).toInt() + 1
@@ -316,6 +313,7 @@ class Board {
 
     private companion object {
         const val VERDICT_STAYS_MS = 2_200.0
+        const val NEW_ON_BOARD = "+1: they expect you here"
         const val RULE = "Blue needs more players than red on arrival. Ties go to red."
         val PUZZLE_ENDINGS = listOf(Moment.JUST_IN_TIME, Moment.AMBUSHED, Moment.BY_ONE, Moment.SWEEP)
     }

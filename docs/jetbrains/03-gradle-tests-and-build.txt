@@ -1,63 +1,59 @@
 gradlew cleanJvmTest cleanJsNodeTest jvmTest jsNodeTest balanceReport jsBrowserDistribution
 
 > Task :cleanJvmTest
+> Task :cleanJsNodeTest
 > Task :kmpPartiallyResolvedDependenciesChecker
-> Task :jvmTest
 > Task :kotlinKotlinNpmCachesSetup
-> Task :compileKotlinJs
-> Task :balanceReport
-5000 matches generated in 10896 ms
-Perfect score: lowest 1300, middle 1800, highest 2100
-Average share of a perfect score:
-  Fewest guards now             36.1%  (highest 55%)
-  Always the 300 lane           28.8%  (highest 53%)
-  Always the 100 lane           18.0%  (highest 40%)
-  Best lane, plays never used   63.6%  (highest 80%)
-  Random taps                   37.0%
-How often each way of reading the board finds the best lane, call by call:
-  Emptiest lane right now      100%  100%   18%   19%   18%   25%
-  Fears every backup           100%   87%   75%   75%   30%   23%
-The seventh tap, 2 guards against the next player's last call. How often each habit finds the most damaging lane:
-  The 300 lane                  49.3%
-  The emptiest lane             52.9%
-  Best lane, their play ignored  17.4%
-  Best lane with their play    100.0%
-  Any lane at random            34.1%
-What well-placed guards do, by how the next player makes the last call:
-  Finds the best lane left     stop   0.0%, detour 100.0%
-  Always the 300 lane          stop  49.3%, detour   0.0%
-  Taps at random               stop  35.0%, detour  31.9%
-  Points the best placement takes away: 100 in 89%, 200 in 10%
-  Guards already in the wanted lane: 1 in 6%, 2 in 11%, 3 in 37%, 4 in 36%, 5 in 8%
-> Task :jsMainClasses
+> Task :compileTestKotlinJvm
 > Task :compileTestKotlinJs
+> Task :balanceReport
+5000 matches generated in 1239 ms
+Perfect score: lowest 1300, middle 1800, highest 2000
+Average share of a perfect score:
+  Fewest guards now             38.7%  (highest 55%)
+  Always the 300 lane           32.1%  (highest 53%)
+  Always the 100 lane           17.9%  (highest 40%)
+  Best lane, plays never used   67.8%  (highest 80%)
+  Random taps                   37.6%
+How often each way of reading the board finds the best lane, call by call:
+  Emptiest lane right now      100%  100%   20%   21%   20%   20%
+  Fears every backup           100%   87%   75%   75%   31%   31%
+Scripted matches that contain a call worth asking about: 100%, 100%, 100%
+The seventh tap. How often each way of choosing finds the lane of a scripted player who leans toward
+                                      300 lane  emptiest best open       all
+  The pull with the longest record         70%       63%       55%       63%
+  Always the 300 lane                      80%       38%       33%       50%
+  Always the emptiest lane                 30%       76%       29%       45%
+  Always the best open lane                21%       24%       70%       38%
+  Any lane at random                       33%       33%       33%       33%
+Rating points the seventh tap earns on average:
+  The most likely lane                11.2
+  The most valuable lane              11.8
+  Weighs both                         12.3
+  Any lane at random                   6.1
+  The most likely lane is not the most valuable one in 65%
+  Lanes in question: {3=6977, 2=7990}
+> Task :jvmTestClasses
+> Task :jvmTest
 > Task :jsTestClasses
 > Task :compileTestDevelopmentExecutableKotlinJs
 > Task :jsTestTestDevelopmentExecutableCompileSync
-> Task :compileProductionExecutableKotlinJs
 > Task :jsNodeTest
-> Task :jsProductionExecutableCompileSync
-> Task :jsBrowserProductionWebpack
-asset six-calls.js 137 KiB [compared for emit] [minimized] (name: main) 1 related asset
-build\js\packages\six-calls\kotlin\six-calls.js 222 KiB [built] [code generated] [36 warnings]
-build\js\packages\six-calls\kotlin\kotlin-kotlin-stdlib.js 215 KiB [built] [code generated] [12 warnings]
-webpack 5.111.1 compiled successfully in 7338 ms
-> Task :jsBrowserDistribution
-BUILD SUCCESSFUL in 55s
-29 actionable tasks: 14 executed, 15 up-to-date
+BUILD SUCCESSFUL in 19s
+29 actionable tasks: 11 executed, 18 up-to-date
 Consider enabling configuration cache to speed up this build: https://docs.gradle.org/9.9.4/userguide/configuration_cache_enabling.html
 
 Tests per class (from build/test-results)
   jvmTest     CurveTest   4 tests, 0 failures
   jvmTest     FeedTest    3 tests, 0 failures
   jvmTest     MatchTest   12 tests, 0 failures
+  jvmTest     ReadTest    11 tests, 0 failures
   jvmTest     ReadmeTest  2 tests, 0 failures
   jvmTest     RulesTest   9 tests, 0 failures
   jvmTest     StageTest   7 tests, 0 failures
-  jvmTest     TrapTest    11 tests, 0 failures
   jsNodeTest  CurveTest   4 tests, 0 failures
   jsNodeTest  FeedTest    3 tests, 0 failures
   jsNodeTest  MatchTest   12 tests, 0 failures
+  jsNodeTest  ReadTest    11 tests, 0 failures
   jsNodeTest  RulesTest   9 tests, 0 failures
   jsNodeTest  StageTest   7 tests, 0 failures
-  jsNodeTest  TrapTest    11 tests, 0 failures

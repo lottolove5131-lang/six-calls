@@ -155,8 +155,8 @@ class LanePanel(private val index: Int, onPick: () -> Unit) {
     private fun describe(view: LaneView): String {
         val backup = if (view.backup == 0) "No backup." else "${view.backup} backup in ${view.backupTime} seconds."
         val extra =
-            if (view.extra == TRAP_GUARDS) " $TRAP_GUARDS of them were posted by the player before you." else if (view.expected) " One extra guard because you were just here." else ""
-        return "Lane ${index + 1}, ${view.value} points. ${view.guards} guards. $backup Your $SQUAD arrive in ${view.travel} seconds.$extra"
+            if (view.extra >= POSTED_GUARDS) " $POSTED_GUARDS of them are yours." else if (view.expected) " One extra guard because of the call before." else ""
+        return "Lane ${index + 1}, ${view.value} points. ${view.guards} guards. $backup ${if (runners == "You") "Your" else runners} $SQUAD arrive in ${view.travel} seconds.$extra"
     }
 
     private fun rail(seconds: Int, at: (Double) -> Spot) {

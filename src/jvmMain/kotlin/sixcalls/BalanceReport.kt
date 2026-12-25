@@ -10,72 +10,54 @@ fun main(args: Array<String>) {
     println("Perfect score: lowest ${perfect.first()}, middle ${perfect[matches / 2]}, highest ${perfect.last()}")
     println("Average share of a perfect score:")
     for (habit in Habit.entries) {
-        val shares = generated.map { playOut(it.scenes, choose = habit.choose) * 100.0 / it.perfect }
+        val shares = generated.map { playOut(it.scenes, habit.choose) * 100.0 / it.perfect }
         println("  %-28s %5.1f%%  (highest %.0f%%)".format(habit.label, shares.average(), shares.max()))
     }
     val dice = Dice(7)
     val random = generated.map { match ->
         playOut(match.scenes) { state, scene ->
-            legalCalls(state, scene).let {
-                it[dice.next(
-                    0,
-                    it.lastIndex
-                )]
-            }
+            legalCalls(state).let { it[dice.next(0, it.lastIndex)] }
         } * 100.0 / match.perfect
     }
     println("  %-28s %5.1f%%".format("Random taps", random.average()))
     println("How often each way of reading the board finds the best lane, call by call:")
     printByCall("Emptiest lane right now", generated, ::emptiestLane)
     printByCall("Fears every backup", generated, ::fearfulLane)
-    println("The seventh tap, 2 guards against the next player's last call. How often each habit finds the most damaging lane:")
-    printTraps("The 300 lane", generated) { scene -> (0 until LANES).maxBy { scene.lanes[it].value } }
-    printTraps("The emptiest lane", generated) { scene -> emptiestLane(MatchState(round = ROUNDS - 1), scene) }
-    printTraps("Best lane, their play ignored", generated) { scene -> bestLane(MatchState(round = ROUNDS - 1), scene) }
-    printTraps("Best lane with their play", generated, ::wantedLane)
-    printTraps("Any lane at random", generated) { dice.next(0, LANES - 1) }
-    println("What well-placed guards do, by how the next player makes the last call:")
-    printStops("Finds the best lane left", generated) { state, scene ->
-        legalCalls(state, scene).maxBy { resolve(state, scene, it).points }
-    }
-    printStops("Always the 300 lane", generated) { _, scene ->
-        Call((0 until LANES).maxBy { scene.lanes[it].value }, scene.lastPlay)
-    }
-    printStops("Taps at random", generated) { _, scene -> Call(dice.next(0, LANES - 1), scene.lastPlay) }
-    val costs =
-        generated.groupingBy { match -> (0 until LANES).maxOf { trapCost(match.scenes.last(), it) } }.eachCount()
-            .toSortedMap()
-    println("  Points the best placement takes away: " + costs.entries.joinToString { (cost, count) -> "$cost in ${count * 100 / matches}%" })
-    val guards = generated.groupingBy { match ->
-        match.scenes.last().let { it.lanes[wantedLane(it)].guards }
-    }.eachCount().toSortedMap()
-    println("  Guards already in the wanted lane: " + guards.entries.joinToString { (size, count) -> "$size in ${count * 100 / matches}%" })
+    printReads(matches)
 }
 
-private fun printTraps(label: String, generated: List<Match>, choose: (Scene) -> Int) {
-    val right = generated.count { match ->
-        val scene = match.scenes.last()
-        trapCost(scene, choose(scene)) == (0 until LANES).maxOf { trapCost(scene, it) }
+/** The seventh tap against scripted players: does it pay to look at who they are, and not only at the board? */
+private fun printReads(matches: Int) {
+    val studies = LEANS.map { lean -> (1..matches).map { study(scripted(it, lean), "") } }
+    println("Scripted matches that contain a call worth asking about: " + studies.joinToString { "%.0f%%".format(it.count { study -> study != null } * 100.0 / matches) })
+    val dice = Dice(11)
+    println("The seventh tap. How often each way of choosing finds the lane of a scripted player who leans toward")
+    println("  %-34s %9s %9s %9s %9s".format("", *Pull.entries.map { it.short }.toTypedArray(), "all"))
+    fun line(label: String, choose: (Study) -> Int) {
+        val right = studies.map { found ->
+            found.filterNotNull().let { all -> all.count { choose(it) == it.call.lane } * 100.0 / all.size }
+        }
+        println("  %-34s %8.0f%% %8.0f%% %8.0f%% %8.0f%%".format(label, *right.toTypedArray(), right.average()))
     }
-    println("  %-28s %5.1f%%".format(label, right * 100.0 / generated.size))
-}
-
-private fun printStops(label: String, generated: List<Match>, choose: (MatchState, Scene) -> Call) {
-    val records = generated.map { match ->
-        val scene = match.scenes.last()
-        val lane = wantedLane(scene)
-        val state = MatchState(round = ROUNDS - 1, alert = lane, trap = Trap(lane))
-        RoundRecord(state, scene, resolve(state, scene, choose(state, scene)), 0)
+    line("The pull with the longest record") { study -> study.clues.maxBy { it.times }.lane }
+    for (pull in Pull.entries) line("Always ${pull.title}") { it.clues[pull.ordinal].lane }
+    line("Any lane at random") { dice.next(0, LANES - 1) }
+    val all = studies.flatMap { it.filterNotNull() }
+    println("Rating points the seventh tap earns on average:")
+    fun bonus(label: String, choose: (Study) -> Int) =
+        println("  %-34s %5.1f".format(label, all.map { it.bonus(choose(it)) }.average()))
+    bonus("The most likely lane") { study -> study.clues.maxBy { it.times }.lane }
+    bonus("The most valuable lane") { study -> study.clues.maxBy { it.bonus }.lane }
+    bonus("Weighs both") { study -> study.clues.maxBy { it.times * it.times * it.bonus }.lane }
+    bonus("Any lane at random") { dice.next(0, LANES - 1) }
+    val apart = all.count { study ->
+        study.clues.maxBy { it.times }.let { likely -> study.clues.any { it.bonus > likely.bonus } }
     }
-    val met = records.count(::stoppedByTrap) * 100.0 / records.size
-    val around = records.count { detourCost(it) > 0 } * 100.0 / records.size
-    println(
-        "  %-28s stop %5.1f%%, detour %5.1f%%".format(
-            label,
-            met,
-            around
-        )
-    )
+    println("  The most likely lane is not the most valuable one in %.0f%%".format(apart * 100.0 / all.size))
+    val lanes =
+        studies.flatMap { it.filterNotNull() }.groupingBy { study -> study.clues.map { it.lane }.distinct().size }
+            .eachCount()
+    println("  Lanes in question: $lanes")
 }
 
 /** Counts every backup as if it always arrived. */

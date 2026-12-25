@@ -22,7 +22,7 @@ class MatchTest {
                 val dice = Dice(match.seed)
                 val session = Session(match)
                 while (!session.state.finished) {
-                    val options = legalCalls(session.state, session.scene)
+                    val options = legalCalls(session.state)
                     session.submit(options[dice.next(0, options.lastIndex)], dice.next(0, 9000))
                 }
                 session.report()
@@ -32,7 +32,7 @@ class MatchTest {
     }
 
     @Test
-    fun everyReachableSituationHasALaneYouCanTakeWithoutYourOwnPlays() {
+    fun everyReachableSituationHasALaneYouCanTakeWithoutAPlay() {
         for (match in matches) match.scenes.forEachIndexed { round, scene ->
             assertTrue(alwaysPlayable(scene, round), "seed ${match.seed} round $round")
         }
@@ -44,7 +44,7 @@ class MatchTest {
             var frontier = setOf(MatchState())
             repeat(ROUNDS) {
                 frontier = frontier.flatMap { state ->
-                    (legalCalls(state, match.scenes[state.round]) + null).map {
+                    (legalCalls(state) + null).map {
                         advance(state, resolve(state, match.scenes[state.round], it)).copy(
                             points = 0
                         )
@@ -58,7 +58,7 @@ class MatchTest {
     @Test
     fun solverAgreesWithBruteForce() {
         fun brute(match: Match, state: MatchState): Int =
-            if (state.finished) 0 else legalCalls(state, match.scenes[state.round]).maxOf {
+            if (state.finished) 0 else legalCalls(state).maxOf {
                 val outcome = resolve(state, match.scenes[state.round], it)
                 outcome.points + brute(match, advance(state, outcome))
             }
@@ -79,13 +79,14 @@ class MatchTest {
     }
 
     @Test
-    fun perfectPlayRatesNineHundredPlusSpeed() {
+    fun perfectPlayAndARightReadReachTheTop() {
         for (match in matches.take(50)) {
             val session = Session(match)
             while (!session.state.finished) session.submit(session.solver.best(session.state), 0)
             val report = session.report()
             assertEquals(match.perfect, report.points)
-            assertTrue(report.rating in 900..1000)
+            assertTrue(report.rating in 850..950)
+            assertEquals(report.rating + READ_BEST, session.report(READ_BEST).rating)
         }
     }
 
@@ -105,12 +106,12 @@ class MatchTest {
             val dice = Dice(match.seed)
             val session = Session(match)
             while (!session.state.finished) {
-                val options = legalCalls(session.state, session.scene) + null
+                val options = legalCalls(session.state) + null
                 session.submit(options[dice.next(0, options.lastIndex)], 0)
             }
             val gaps = session.records.map { record ->
-                val plays = setOf(null, record.scene.lastPlay ?: record.outcome.call?.play)
-                legalCalls(record.state, record.scene).filter { it.play in plays }
+                val plays = setOf(null, record.outcome.call?.play)
+                legalCalls(record.state).filter { it.play in plays }
                     .maxOf { resolve(record.state, record.scene, it).points } - record.outcome.points
             }
             val miss = session.report().visibleMiss
@@ -118,7 +119,7 @@ class MatchTest {
             if (miss != null) {
                 val record = session.records[miss.round]
                 assertEquals(gaps[miss.round], miss.gain)
-                assertTrue(miss.better.play in setOf(null, record.scene.lastPlay ?: record.outcome.call?.play))
+                assertTrue(miss.better.play in setOf(null, record.outcome.call?.play))
                 assertEquals(record.outcome.points + miss.gain, resolve(record.state, record.scene, miss.better).points)
             }
         }
@@ -142,13 +143,11 @@ class MatchTest {
     }
 
     private fun fingerprint(match: Match) = match.scenes.joinToString("|") { scene ->
-        scene.lanes.joinToString(",") { "${it.value / 100}${it.guards}${it.backup}${it.backupTime}${it.travel}" } + (scene.lastPlay?.name?.take(
-            1
-        ) ?: "")
+        scene.lanes.joinToString(",") { "${it.value / 100}${it.guards}${it.backup}${it.backupTime}${it.travel}" }
     }
 
     private companion object {
         const val KNOWN_SEED_FINGERPRINT =
-            "22004,35004,13006|35455,12252,25005|21426,32352,12353|12113,34004,22325|32454,21412,11422|22332,31412,11004F"
+            "22004,35004,13006|35455,12252,25005|21426,32352,12353|12113,34004,22325|32454,21412,11422|11433,32454,23423"
     }
 }
